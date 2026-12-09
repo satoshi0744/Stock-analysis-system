@@ -156,23 +156,32 @@ def get_ai_bold_prediction(ticker_code, name, price, tech_data, api_key, rr_data
     except Exception:
         return "【通信エラー】予測を取得できませんでした"
 
-def generate_ai_comment(group, vol_ratio, is_yosen, is_above_ma200, rsi, is_breakout, rr_data=None, candle_data=None):
+def generate_ai_comment(group, vol_ratio, is_yosen, is_above_ma200, rsi, is_breakout, rr_data=None, candle_data=None, signals=None):
+    sig_text = " ".join(signals or [])
     comment = ""
-    if group == "A" and is_breakout:
-        comment += f"【🚀上昇加速型】過去20日間の高値を明確にブレイクアウト！出来高も{vol_ratio}倍と大口の買いが明白です。過去の統計上、この条件達成時の5日後勝率は「51.4%（平均+0.71%）」であり、明日の寄り付きでの順張りエントリーに最も高い優位性が確認されています。"
-    elif group == "A":
-        comment += f"【本命シグナル】出来高急増（{vol_ratio}倍）を伴い前日高値を抜けました。200日線上の強い上昇トレンドに乗る形ですが、直近高値の更新（完全なブレイクアウト）には至っていません。"
-    else:
-        comment += f"【動意確認】出来高は{vol_ratio}倍と資金流入が見られますが、"
-        if candle_data and candle_data.get("is_trap"):
-            trap_msg = "、".join(candle_data.get("trap_reasons", []))
-            comment += f"【⚠️ダマシ警戒】{trap_msg}のため本命から除外されました。"
-        elif not is_yosen:
-            comment += "前日高値を抜けきれず上値の重さが残ります。"
-        elif not is_above_ma200:
-            comment += "200日線の下にあり、長期トレンドは依然として下落・調整局面です。"
+    if group == "A":
+        if "押し目拾い型" in sig_text:
+            comment += f"【🎯押し目拾い型（本命・最安定）】出来高{vol_ratio}倍を伴い、MA75/200支持線からの陽線反発を確認。実配信トレースで5日後〜20日後にかけて最も安定した上昇優位性が確認されている主力パターンです。"
+        elif "底打ち確認型" in sig_text:
+            comment += f"【🔄底打ち確認型（短期反発狙い）】出来高{vol_ratio}倍で売られすぎ水準からの反転を確認。実配信トレースでは5営業日以内の短期リバウンドで高勝率（77.8%）ですが、10日目付近の二番底に注意し短期利確を意識してください。"
+        elif ("聖杯" in sig_text) or ("N字" in sig_text):
+            comment += f"【📐中期スイング本命（聖杯 / N字ロールリバーサル）】出来高{vol_ratio}倍で強い押し目支持を確認。実配信トレースでは20営業日（約1か月）目線で高い勝率（62〜68%）が確認されている中期スイング向けパターンです。"
         else:
-            comment += "地合いやリスクリワード比等のフィルターにより本命からは外れました。"
+            comment += f"【本命シグナル】出来高（{vol_ratio}倍）を伴い、200日線上で良好なエントリー条件を満たしています。"
+    else:
+        if is_breakout:
+            comment += f"【📌高値更新・押し目待ち（次点）】出来高{vol_ratio}倍で20日高値を更新していますが、実配信トレースでは翌朝の飛び乗り買いは高値掴みになりやすいため、本命枠から外し押し目待ちの参考ログとしています。"
+        else:
+            comment += f"【動意確認】出来高は{vol_ratio}倍と資金流入が見られますが、"
+            if candle_data and candle_data.get("is_trap"):
+                trap_msg = "、".join(candle_data.get("trap_reasons", []))
+                comment += f"【⚠️ダマシ警戒】{trap_msg}のため本命から除外されました。"
+            elif not is_yosen:
+                comment += "前日高値を抜けきれず上値の重さが残ります。"
+            elif not is_above_ma200:
+                comment += "200日線の下にあり、長期トレンドは依然として下落・調整局面です。"
+            else:
+                comment += "リスクリワード比やトレンド条件のフィルターにより本命からは外れました。"
     
     if type(rsi) != str:
         if rsi >= 75:
@@ -264,7 +273,13 @@ def process_ticker(code, name, start_str, end_str, is_good_market, expected_date
             is_holy_grail = pattern_res.get('is_holy_grail', False)
             is_n_pattern = pattern_res.get('is_n_pattern', False)
 
-            if vol_ratio >= 1.5 or is_holy_grail or is_n_pattern:
+            # 押し目拾い型（MA75/MA200支持線からの陽線反発）の判定
+            is_bull_candle = bool(latest['Close'] > latest['Open'])
+            ma75_sup = bool(pd.notna(latest['MA75']) and latest['Low'] <= latest['MA75'] * 1.03 and latest['Close'] > latest['MA75'])
+            ma200_sup = bool(pd.notna(latest['MA200']) and latest['Low'] <= latest['MA200'] * 1.03 and latest['Close'] > latest['MA200'])
+            is_pullback = (ma75_sup or ma200_sup) and is_bull_candle
+
+            if vol_ratio >= 1.5 or is_holy_grail or is_n_pattern or (is_pullback and vol_ratio >= 1.2):
                 if pd.isna(latest['Close']) or pd.isna(prev['Close']):
                     return None
                 price_diff = int(latest['Close'] - prev['Close'])
@@ -281,7 +296,7 @@ def process_ticker(code, name, start_str, end_str, is_good_market, expected_date
                 signals = [f"🔥 出来高 ({round(vol_ratio, 1)}倍)"]
                 if is_breakout:
                     if not candle_analysis.get('is_trap'):
-                        signals.append("👑 [🚀 上昇加速型] 20日高値更新")
+                        signals.append("📌 [高値更新・押し目待ち] 20日高値更新")
                     else:
                         signals.append("⚠️ [高値更新・上ヒゲ警戒]")
                 elif is_yosen:
@@ -336,21 +351,28 @@ def process_ticker(code, name, start_str, end_str, is_good_market, expected_date
                 vol_text = f"{vol_comment}{vol_latest/10000:.1f}万株" if vol_latest < 100000000 else f"{vol_comment}{vol_latest/100000000:.1f}億株"
 
                 # 底打ち条件
-                if rsi <= 30 and latest['Close'] < latest['MA25'] * 0.95 and latest['Close'] > latest['Open']:
+                is_reversal = bool(rsi <= 30 and latest['Close'] < latest['MA25'] * 0.95 and latest['Close'] > latest['Open'])
+                if is_reversal:
                     signals.append("🔄 [底打ち確認型] RSI低位・MA25乖離")
+                elif is_pullback:
+                    signals.append("🟢 [押し目拾い型] MA支持線反発")
 
-                # A群判定: 地合い・前日高値超え・200日線上・20日高値更新に加え、
-                # 当日陽線(is_pure_bullish)かつダマシ・トラップなし(not is_trap)かつR/R比1.2以上を必須化
+                # A群（本命）判定（2026年全期間実配信トレース準拠）:
+                # ・実戦優位性が高い「押し目拾い型」「底打ち確認型」「聖杯」「N字ロールリバーサル」を本命に採用
+                # ・20日高値更新（旧・上昇加速型）は翌朝飛び乗りでの高値掴みが多いため本命から除外しB群へ降格
                 is_pure_bull = candle_analysis.get('is_pure_bullish', False)
                 not_trap = not candle_analysis.get('is_trap', True)
                 good_rr = (rr_data is None or rr_data.get('rr_ratio', 0) >= 1.2)
                 
-                is_breakout_a = (is_good_market and is_yosen and is_above_ma200 and is_breakout and is_pure_bull and not_trap and good_rr)
-                is_grail_a = (is_good_market and is_holy_grail and is_pure_bull and not_trap and good_rr)
-                is_n_a = (is_good_market and is_n_pattern and is_pure_bull and not_trap and good_rr)
-                group = "A" if is_breakout_a or is_grail_a or is_n_a or ("底打ち" in str(signals)) else "B"
+                is_pullback_a = (is_pullback and is_above_ma200 and is_pure_bull and not_trap and good_rr)
+                is_grail_a = (is_holy_grail and is_above_ma200 and is_pure_bull and not_trap and good_rr)
+                is_n_a = (is_n_pattern and is_above_ma200 and is_pure_bull and not_trap and good_rr)
+                group = "A" if (is_pullback_a or is_grail_a or is_n_a or is_reversal) else "B"
                 
-                ai_comment = generate_ai_comment(group, round(float(vol_ratio), 1), is_yosen, is_above_ma200, rsi, is_breakout, rr_data=rr_data, candle_data=candle_analysis)
+                ai_comment = generate_ai_comment(
+                    group, round(float(vol_ratio), 1), is_yosen, is_above_ma200, rsi, is_breakout,
+                    rr_data=rr_data, candle_data=candle_analysis, signals=signals
+                )
                 
                 return {"group": group, "data": {
                     "code": code, "name": name, "price": price, "vol_ratio": round(float(vol_ratio), 1),
@@ -398,8 +420,19 @@ def scan_b_type(target_date_str=None, api_key=""):
 
     # 🚨【新規追加】A群から「一推し銘柄」を1つだけ選定し、大胆予測を取得
     if scan_a:
-        # 出来高倍率が高い順に並び替え
-        scan_a = sorted(scan_a, key=lambda x: x.get('vol_ratio', 0), reverse=True)
+        # 実績信頼度優先（押し目拾い > 底打ち > N字/聖杯）＋出来高倍率順に並び替え
+        def _rank_scan_a(item):
+            s_txt = " ".join(item.get('signals', []))
+            prio = 0
+            if "押し目拾い型" in s_txt:
+                prio = 3
+            elif "底打ち確認型" in s_txt:
+                prio = 2
+            elif ("N字" in s_txt) or ("聖杯" in s_txt):
+                prio = 1
+            return (prio, item.get('vol_ratio', 0))
+
+        scan_a = sorted(scan_a, key=_rank_scan_a, reverse=True)
         if api_key:
             top_pick = scan_a[0]
             top_pick['is_top_pick'] = True

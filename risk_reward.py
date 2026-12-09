@@ -68,7 +68,10 @@ def analyze_candlestick(df):
 
 def calculate_risk_reward(df):
     """
-    直近スイング安値（SL: 損切りライン）と想定上値抵抗線（TP: 目標利確）からリスクリワード比を算出する。
+    ATR(14日平均真値幅)と直近10日スイング安値のハイブリッドによる損切りライン(SL)と
+    想定上値抵抗線(TP)からリスクリワード比を算出する。
+    ※2026年全期間実配信トレースの結果を受け、狭い5日安値SL(下限1.5%)でノイズ刈りに遭う問題を解消するため、
+      ATR14×2.5 と 10日スイング安値のうちゆとりのある方を採用し、5.0%〜10.0%に収める設計へ改善。
     
     Returns:
         dict:
@@ -89,60 +92,66 @@ def calculate_risk_reward(df):
 
     latest = df.iloc[-1]
     close_p = float(latest['Close'])
+    if close_p <= 0:
+        return None
 
     # --- 1. 推奨損切りライン (SL: Stop Loss) ---
-    # 直近5日間の最安値（直近スイングの支持帯）
-    window_5 = min(5, len(df))
+    # 14日ATR（日次ボラティリティ）を算出
+    prev_close = df['Close'].shift(1)
+    tr_series = pd.concat([
+        df['High'] - df['Low'],
+        (df['High'] - prev_close).abs(),
+        (df['Low'] - prev_close).abs(),
+    ], axis=1).max(axis=1)
+    atr_14 = float(tr_series.rolling(window=14).mean().iloc[-1])
+    if pd.isna(atr_14) or atr_14 <= 0:
+        atr_14 = close_p * 0.025
+
     window_10 = min(10, len(df))
-    recent_5_low = float(df['Low'].tail(window_5).min())
     recent_10_low = float(df['Low'].tail(window_10).min())
+    atr_sl = close_p - (atr_14 * 2.5)
 
-    sl_price = recent_5_low
-    sl_type = f"直近{window_5}日スイング安値"
-    risk_amount = close_p - sl_price
-    risk_pct = (risk_amount / close_p) * 100 if close_p > 0 else 0.0
-
-    # リスク幅が狭すぎる場合（1.5%未満：日常ノイズで簡単に狩られるリスク大）
-    if risk_pct < 1.5:
+    # 10日スイング安値と ATR14×2.5 のうち、よりノイズ耐性が高い（低い）方を基準候補とする
+    if atr_sl <= recent_10_low:
+        sl_price = atr_sl
+        sl_type = "ATR14×2.5 ボラティリティ基準"
+    else:
         sl_price = recent_10_low
         sl_type = f"直近{window_10}日スイング安値"
-        risk_amount = close_p - sl_price
-        risk_pct = (risk_amount / close_p) * 100 if close_p > 0 else 0.0
 
-    # スイング安値が現在値と同じ、または極端に近い場合のフェイルセーフ（-3.5%固定サポート）
-    if risk_amount <= 0 or risk_pct < 1.0:
-        sl_price = round(close_p * 0.965, 1)
-        sl_type = "基準支持ライン (-3.5%)"
-        risk_amount = close_p - sl_price
-        risk_pct = 3.5
+    risk_amount = close_p - sl_price
+    risk_pct = (risk_amount / close_p) * 100
 
-    # 損切り幅が12%を超えて広すぎる場合、前日安値または直近ブレイクラインを代替参照
-    if risk_pct > 12.0 and len(df) >= 2:
-        prev_low = float(df['Low'].iloc[-2])
-        if close_p > prev_low:
-            sl_price = prev_low
-            sl_type = "前日安値ライン"
-            risk_amount = close_p - sl_price
-            risk_pct = (risk_amount / close_p) * 100
+    # 下限ガード: 5.0%未満だと通常の押し目ノイズで先に狩られやすいため -5.0% を確保
+    if risk_amount <= 0 or risk_pct < 5.0:
+        sl_price = close_p * 0.95
+        sl_type = "ノイズ回避下限 (-5.0%)"
+        risk_amount = close_p - sl_price
+        risk_pct = 5.0
+    # 上限ガード: 1回の最大損失が過大にならないよう -10.0% でキャップ
+    elif risk_pct > 10.0:
+        sl_price = close_p * 0.90
+        sl_type = "最大リスク上限 (-10.0%)"
+        risk_amount = close_p - sl_price
+        risk_pct = 10.0
 
     # --- 2. 想定利確目標 (TP: Take Profit) ---
-    # 過去60日高値、過去120日高値を探索
     window_60 = min(60, len(df))
     window_120 = min(120, len(df))
     high_60 = float(df['High'].tail(window_60).max())
     high_120 = float(df['High'].tail(window_120).max())
 
-    # 上値抵抗線までの距離を確認
-    if close_p < high_60 * 0.985:
+    # 直近高値レジスタンスに十分な値幅（リスク幅の1.5倍以上）がある場合のみ高値目標を採用
+    if (high_60 - close_p) >= (risk_amount * 1.5):
         tp_price = high_60
         tp_type = f"直近レジスタンス (過去{window_60}日高値)"
-    elif close_p < high_120 * 0.985:
+    elif (high_120 - close_p) >= (risk_amount * 1.5):
         tp_price = high_120
         tp_type = f"中期レジスタンス (過去{window_120}日高値)"
     else:
-        # 新高値・青天井ゾーン：直近リスク幅の2倍をプロジェクション
+        # 新高値・上値余地ゾーン：リスク幅の2.0倍をプロジェクション
         tp_price = close_p + (risk_amount * 2.0)
-        tp_type = "新高値ブレイク目標 (R/R 1:2 プロジェクション)"
+        tp_type = "スイング目標 (R/R 1:2 プロジェクション)"
 
     reward_amount = tp_price - close_p
     reward_pct = (reward_amount / close_p) * 100 if close_p > 0 else 0.0

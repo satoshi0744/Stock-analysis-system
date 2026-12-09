@@ -30,6 +30,11 @@ USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
 MARKET_CLOSE_CONFIRM_HOUR = 15
 MARKET_CLOSE_CONFIRM_MINUTE = 45
 
+# 株式分割・併合による未調整価格ギャップ検知しきい値
+# 東証の制限値幅（最大約±30%）を超える隣接営業日比（-40%以下 または +80%以上）を分割・併合とみなす
+SPLIT_DROP_RATIO = 0.60
+SPLIT_JUMP_RATIO = 1.80
+
 _file_locks = {}
 _global_lock = threading.Lock()
 
@@ -100,6 +105,22 @@ def _save_cached_df(code, df):
     out_reset = out.reset_index()
     out_reset["Date"] = pd.to_datetime(out_reset["Date"]).dt.strftime("%Y-%m-%d")
     out_reset.to_csv(path, index=False, encoding="utf-8")
+
+
+def _has_unadjusted_split_gap(df, lookback=60):
+    """
+    隣接営業日間の終値比から、株式分割・併合による未調整価格ギャップを検知する。
+    Yahoo!ファイナンス（日本）の時系列は未調整終値が並ぶため、重複日比較だけでは
+    分割当日の急落（例: 1→5分割で-80%）を見逃すケースを確実に捕捉する。
+    """
+    if df is None or len(df) < 2 or "Close" not in df.columns:
+        return False
+    target = df["Close"].tail(lookback) if lookback else df["Close"]
+    ratios = target / target.shift(1)
+    ratios = ratios.dropna()
+    if ratios.empty:
+        return False
+    return bool(((ratios <= SPLIT_DROP_RATIO) | (ratios >= SPLIT_JUMP_RATIO)).any())
 
 
 def _parse_num(text):
@@ -193,7 +214,7 @@ def _fetch_initial_10y(code, period="10y", now=None):
                     df[col] = 0.0
             df = df[["Open", "High", "Low", "Close", "Volume"]]
 
-    # 直近分を Yahoo!ファイナンス（日本）で補完
+    # 直近分を Yahoo!ファイナンス（日本）で補完（境界に未調整分割ギャップが出る場合はスキップ）
     try:
         yj_df = _fetch_recent_from_yahoo_japan(code, now=now)
         if not yj_df.empty:
@@ -202,7 +223,9 @@ def _fetch_initial_10y(code, period="10y", now=None):
             else:
                 new_rows = yj_df[yj_df.index > df.index[-1]]
                 if not new_rows.empty:
-                    df = pd.concat([df, new_rows]).sort_index()
+                    merged = pd.concat([df, new_rows]).sort_index()
+                    if not _has_unadjusted_split_gap(merged, lookback=max(10, len(new_rows) + 5)):
+                        df = merged
     except Exception:
         pass
 
@@ -232,33 +255,40 @@ def get_stock_df(code, target_date_str=None, now=None):
         else:
             last_cached_dt = df.index[-1]
             last_cached_str = last_cached_dt.strftime("%Y-%m-%d")
+            has_existing_split_gap = _has_unadjusted_split_gap(df, lookback=60)
 
-            if last_cached_str < need_until:
-                need_full_rebuild = False
+            if last_cached_str < need_until or has_existing_split_gap:
+                need_full_rebuild = has_existing_split_gap
                 updated = False
 
-                try:
-                    yj_df = _fetch_recent_from_yahoo_japan(code, now=now)
-                    if not yj_df.empty:
-                        # 株式分割・併合チェック: 重複する最終日の終値が1%以上乖離していたら10年分を再構築
-                        if last_cached_dt in yj_df.index:
-                            cached_close = float(df.loc[last_cached_dt, "Close"])
-                            yj_close = float(yj_df.loc[last_cached_dt, "Close"])
-                            if cached_close > 0 and abs(cached_close - yj_close) / cached_close > 0.01:
+                if not need_full_rebuild:
+                    try:
+                        yj_df = _fetch_recent_from_yahoo_japan(code, now=now)
+                        if not yj_df.empty:
+                            # 株式分割・併合チェック①: 重複する最終日の終値が1%以上乖離していたら10年分を再構築
+                            if last_cached_dt in yj_df.index:
+                                cached_close = float(df.loc[last_cached_dt, "Close"])
+                                yj_close = float(yj_df.loc[last_cached_dt, "Close"])
+                                if cached_close > 0 and abs(cached_close - yj_close) / cached_close > 0.01:
+                                    need_full_rebuild = True
+
+                            # 20営業日以上の長期ブランクがある場合も再構築
+                            earliest_yj_str = yj_df.index[0].strftime("%Y-%m-%d")
+                            if earliest_yj_str > last_cached_str:
                                 need_full_rebuild = True
 
-                        # 20営業日以上の長期ブランクがある場合も再構築
-                        earliest_yj_str = yj_df.index[0].strftime("%Y-%m-%d")
-                        if earliest_yj_str > last_cached_str:
-                            need_full_rebuild = True
-
-                        if not need_full_rebuild:
-                            new_rows = yj_df[yj_df.index > last_cached_dt]
-                            if not new_rows.empty:
-                                df = pd.concat([df, new_rows]).sort_index()
-                                updated = True
-                except Exception:
-                    pass
+                            if not need_full_rebuild:
+                                new_rows = yj_df[yj_df.index > last_cached_dt]
+                                if not new_rows.empty:
+                                    merged = pd.concat([df, new_rows]).sort_index()
+                                    # 株式分割・併合チェック②: 結合後の隣接日比に±40%/-80%級の分割ギャップがあれば再構築
+                                    if _has_unadjusted_split_gap(merged, lookback=max(30, len(new_rows) + 5)):
+                                        need_full_rebuild = True
+                                    else:
+                                        df = merged
+                                        updated = True
+                    except Exception:
+                        pass
 
                 if need_full_rebuild:
                     fresh_df = _fetch_initial_10y(code, period="10y", now=now)
