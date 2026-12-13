@@ -12,6 +12,7 @@ import requests
 from risk_reward import analyze_candlestick, calculate_risk_reward
 from price_store import get_stock_df, summarize_long_term_context
 from technical_calc import detect_holy_grail_and_n_pattern
+from ai_analyzer import call_gemini_api
 
 JST = timezone(timedelta(hours=9))
 
@@ -141,21 +142,10 @@ def get_ai_bold_prediction(ticker_code, name, price, tech_data, api_key, rr_data
 2. 【今後の値動き予測】今後1〜4週間でどの価格帯（目標株価）を目指す展開がメインシナリオか、ニュースや相場環境も踏まえて予測。
 3. 【注意点と撤退目安】想定と逆行した場合にどの価格を割ったら撤退（損切り）すべきか、リスク要因（出来高・過熱感・地合い等）を明記。
 """
-    url = f"https://generativelanguage.googleapis.com/v1/models/gemini-2.5-flash:generateContent?key={api_key}"
-    payload = {"contents": [{"parts": [{"text": prompt}]}]}
-    
-    try:
-        # Use simple POST to Gemini API
-        response = requests.post(url, json=payload, timeout=30)
-        if response.status_code == 200:
-            answer = response.json()['candidates'][0]['content']['parts'][0]['text']
-            answer = answer.replace("```html\n", "").replace("```html", "").replace("```", "").strip()
-            answer = answer.replace("\n・", "<br><br>・")
-            return answer
-        else:
-            return "【APIエラー】予測を取得できませんでした"
-    except Exception:
-        return "【通信エラー】予測を取得できませんでした"
+    answer, _model, _err = call_gemini_api(prompt, api_key, timeout=30)
+    if answer is not None:
+        return answer.replace("\n・", "<br><br>・")
+    return "【APIエラー】予測を取得できませんでした"
 
 def generate_ai_comment(group, vol_ratio, is_yosen, is_above_ma200, rsi, is_breakout, rr_data=None, candle_data=None, signals=None):
     sig_text = " ".join(signals or [])
