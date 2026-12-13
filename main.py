@@ -13,6 +13,7 @@ from scanner import scan_b_type
 from watcher import analyze_watch_tickers
 from report_generator import generate_files, load_previous_report
 from market_calendar import get_trading_dates, get_available_price_dates
+from portfolio_tracker import evaluate_portfolio, format_portfolio_email_section
 
 # 日本時間のタイムゾーン設定
 JST = timezone(timedelta(hours=9))
@@ -291,7 +292,7 @@ def _lookup_close_from_csv(code, target_date):
     return None
 
 
-def build_email_body(watch_results, scan_results, target_latest_date, unprocessed_dates, today_str, prev_report=None, pages_url=""):
+def build_email_body(watch_results, scan_results, target_latest_date, unprocessed_dates, today_str, prev_report=None, pages_url="", portfolio_eval=None):
     """専門用語をかみ砕き、チャートのポイントと今後の予測を含めた読みやすいメール本文を生成する。"""
     market_info = scan_results.get("market_info", {})
     scan_a = scan_results.get("scan_a", [])
@@ -381,6 +382,13 @@ def build_email_body(watch_results, scan_results, target_latest_date, unprocesse
     else:
         lines.append("【🎯 本日の本命サイン銘柄】")
         lines.append("・本日は本命条件を満たす銘柄はありませんでした（無理に買わず様子見が有効な日です）。\n")
+
+    # 3.5 見守り中の推奨銘柄 推移＆10銘柄超過時の見直し案内
+    if portfolio_eval is not None:
+        top_pick = scan_a[0] if scan_a else None
+        pf_section = format_portfolio_email_section(portfolio_eval, top_pick=top_pick)
+        if pf_section:
+            lines.append(pf_section)
 
     # 4. 次点・参考注目銘柄（上位3件のみスッキリ）
     if scan_b:
@@ -512,6 +520,16 @@ def main():
     repo_name = repo_path.split('/')[1] if '/' in repo_path else ""
     pages_url = f"https://{username}.github.io/{repo_name}/"
 
+    portfolio_eval = None
+    try:
+        portfolio_eval = evaluate_portfolio(
+            watch_results=watch_results,
+            scan_results=scan_results,
+            target_date=target_latest_date,
+        )
+    except Exception as e:
+        print(f"⚠️ 見守り銘柄の評価をスキップしました: {e}")
+
     body = build_email_body(
         watch_results=watch_results,
         scan_results=scan_results,
@@ -520,6 +538,7 @@ def main():
         today_str=today_str,
         prev_report=prev_report,
         pages_url=pages_url,
+        portfolio_eval=portfolio_eval,
     )
     subject = f"投資戦略レポート [{target_latest_date} 終値]"
     send_email(body, subject=subject)
