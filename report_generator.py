@@ -277,7 +277,7 @@ def generate_files(watch_data, scan_data_dict, prev_report=None, data_date=None)
                     elif "[ALERT]" in sig: badge_cls = "badge-alert"
                     elif "[REVERSAL]" in sig: badge_cls = "badge-reversal"
                     elif "[PULLBACK]" in sig: badge_cls = "badge-pullback"
-                    elif "聖杯" in sig: badge_cls = "badge-grail"
+                    elif ("聖杯" in sig) or ("一時押し目" in sig): badge_cls = "badge-grail"
                     elif "N字" in sig: badge_cls = "badge-npattern"
                     elif "出来高" in sig: badge_cls = "badge-volume"
                     html += f'<span class="badge {badge_cls}">{sig}</span>'
@@ -422,7 +422,7 @@ def generate_files(watch_data, scan_data_dict, prev_report=None, data_date=None)
                     elif "[ALERT]" in sig: badge_cls = "badge-alert"
                     elif "[REVERSAL]" in sig: badge_cls = "badge-reversal"
                     elif "[PULLBACK]" in sig: badge_cls = "badge-pullback"
-                    elif "聖杯" in sig: badge_cls = "badge-grail"
+                    elif ("聖杯" in sig) or ("一時押し目" in sig): badge_cls = "badge-grail"
                     elif "N字" in sig: badge_cls = "badge-npattern"
                     elif "出来高" in sig: badge_cls = "badge-volume"
                     html += f'<span class="badge {badge_cls}">{sig}</span>'

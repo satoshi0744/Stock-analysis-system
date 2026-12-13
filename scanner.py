@@ -122,23 +122,24 @@ def get_ai_bold_prediction(ticker_code, name, price, tech_data, api_key, rr_data
     prompt = f"""
 対象銘柄:{ticker_code} {name} / 現在値:{price}円
 個別テクニカルデータ:{tech_data}
-【重要】リスク管理・損益比率データ:
+【重要】リスク管理・損益バランスデータ:
 {risk_text}
 直近ニュース（個別）:{news_text}
 現在の世界マクロ経済データ:{macro_text}
 【重要】現在の世界・国内トップニュース:{macro_news_text}
 
-あなたはプロのAIストラテジスト「IPPO」です。挨拶不要。
-この銘柄は本日のシステム分析で最も勢いのある「一推し銘柄」として選出されました。
-提供された「事実」「リスク管理データ」「マクロ経済ニュース」を統合し、以下の構成ルールに厳密に従ってレポートを出力してください。
+あなたはユーザーの投資判断を支えるAI参謀「IPPO」です。挨拶不要。
+この銘柄は本日の分析で最も優先度の高い「一推し銘柄」として選出されました。
+専門用語をかみ砕いたわかりやすい日本語で、以下のルールに従って出力してください。
 
 ※重要: ```html などのマークダウン記法は絶対に避け、純粋なHTMLタグとテキストのみを出力してください。
+※大げさな煽り表現（「栄えある」「極上の」等）や、未解説の専門用語（「聖杯」「ロールリバーサル」「ADX」「EMA」「SL」「TP」「R/R」等）は避け、「約1か月線での反発」「前の高値が支えに転換」「撤退目安」「目標株価」「損益バランス」など直感的な日本語で表現してください。
 
 【出力構成ルール】
-「<h4>🚀 IPPOの渾身の大大胆予測シナリオ</h4>」という小見出しをつけ、投資ストラテジストとしてのあなたの大大胆予測（数日〜数週間の動き）を熱く語ってください。
-- 【絶対遵守】ダラダラとした長文を避け、必ず行頭に「・」を置いた箇条書き形式で出力すること。
-- チャートの形状、個別ニュース、そして【マクロ経済データや世界トップニュース】がこの銘柄にどう影響するかをロジカルかつドラマチックに説明すること。
-- プロの投資判断として、【推奨損切りライン（SL）と目標利確価格（TP）、リスクリワード比】に必ず言及し、シナリオが崩れた場合の撤退基準を含めた論理的な売買シナリオを提示すること。
+「<h4>📈 チャートのポイントと今後の予測</h4>」という小見出しをつけ、必ず行頭に「・」を置いた3〜4項目の簡潔な箇条書きで出力すること。
+1. 【チャートの現在地】長期トレンドとの位置関係や、なぜ今が買い場候補なのか（高値掴みでない理由・押し目の位置など）を平易に説明。
+2. 【今後の値動き予測】今後1〜4週間でどの価格帯（目標株価）を目指す展開がメインシナリオか、ニュースや相場環境も踏まえて予測。
+3. 【注意点と撤退目安】想定と逆行した場合にどの価格を割ったら撤退（損切り）すべきか、リスク要因（出来高・過熱感・地合い等）を明記。
 """
     url = f"https://generativelanguage.googleapis.com/v1/models/gemini-2.5-flash:generateContent?key={api_key}"
     payload = {"contents": [{"parts": [{"text": prompt}]}]}
@@ -164,8 +165,8 @@ def generate_ai_comment(group, vol_ratio, is_yosen, is_above_ma200, rsi, is_brea
             comment += f"【🎯押し目拾い型（本命・最安定）】出来高{vol_ratio}倍を伴い、MA75/200支持線からの陽線反発を確認。実配信トレースで5日後〜20日後にかけて最も安定した上昇優位性が確認されている主力パターンです。"
         elif "底打ち確認型" in sig_text:
             comment += f"【🔄底打ち確認型（短期反発狙い）】出来高{vol_ratio}倍で売られすぎ水準からの反転を確認。実配信トレースでは5営業日以内の短期リバウンドで高勝率（77.8%）ですが、10日目付近の二番底に注意し短期利確を意識してください。"
-        elif ("聖杯" in sig_text) or ("N字" in sig_text):
-            comment += f"【📐中期スイング本命（聖杯 / N字ロールリバーサル）】出来高{vol_ratio}倍で強い押し目支持を確認。実配信トレースでは20営業日（約1か月）目線で高い勝率（62〜68%）が確認されている中期スイング向けパターンです。"
+        elif ("聖杯" in sig_text) or ("一時押し目" in sig_text) or ("N字" in sig_text):
+            comment += f"【📐中期スイング本命（押し目・再上昇サイン）】出来高{vol_ratio}倍で強い支え線での反発を確認。実配信トレースでは約1か月（20営業日）目線で高い勝率（62〜68%）が確認されている中期スイング向けパターンです。"
         else:
             comment += f"【本命シグナル】出来高（{vol_ratio}倍）を伴い、200日線上で良好なエントリー条件を満たしています。"
     else:
@@ -192,7 +193,7 @@ def generate_ai_comment(group, vol_ratio, is_yosen, is_above_ma200, rsi, is_brea
             comment += f" RSIも{rsi}と過熱感はなく、ここから上値余地が十分に狙える理想的な状態です。"
 
     if rr_data:
-        comment += f" [🛡️推奨SL: {rr_data['sl_price']:,}円 (-{rr_data['risk_pct']}%) / 🎯目標TP: {rr_data['tp_price']:,}円 (+{rr_data['reward_pct']}%) / R/R比 1:{rr_data['rr_ratio']}]"
+        comment += f" [撤退目安: {rr_data['sl_price']:,}円 (-{rr_data['risk_pct']}%) / 目標株価: {rr_data['tp_price']:,}円 (+{rr_data['reward_pct']}%) / 損益比 1:{rr_data['rr_ratio']}]"
 
     return comment
 
@@ -293,7 +294,8 @@ def process_ticker(code, name, start_str, end_str, is_good_market, expected_date
                 candle_analysis = analyze_candlestick(df)
                 rr_data = calculate_risk_reward(df)
 
-                signals = [f"🔥 出来高 ({round(vol_ratio, 1)}倍)"]
+                vol_label = f"🔥 出来高急増 ({round(vol_ratio, 1)}倍)" if vol_ratio >= 1.5 else f"出来高 ({round(vol_ratio, 1)}倍・通常)"
+                signals = [vol_label]
                 if is_breakout:
                     if not candle_analysis.get('is_trap'):
                         signals.append("📌 [高値更新・押し目待ち] 20日高値更新")
@@ -428,7 +430,7 @@ def scan_b_type(target_date_str=None, api_key=""):
                 prio = 3
             elif "底打ち確認型" in s_txt:
                 prio = 2
-            elif ("N字" in s_txt) or ("聖杯" in s_txt):
+            elif ("N字" in s_txt) or ("聖杯" in s_txt) or ("一時押し目" in s_txt):
                 prio = 1
             return (prio, item.get('vol_ratio', 0))
 

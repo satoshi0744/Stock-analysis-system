@@ -121,7 +121,7 @@ def detect_holy_grail_and_n_pattern(df):
 
     is_holy_grail = bool(is_strong_uptrend and touched_ema20 and is_bouncing)
     if is_holy_grail:
-        signals.append(f"🏆 [聖杯・20日線押し目] ADX={adx:.1f} / 20日EMA反発")
+        signals.append(f"🏆 [強い上昇の一時押し目] 約1か月線(20日線)で反発 (トレンド強度={adx:.1f})")
 
     # ② N字ロールリバーサル判定
     window_df = df_calc.iloc[-60:-3] if len(df_calc) >= 63 else df_calc.iloc[:-3]
@@ -135,7 +135,7 @@ def detect_holy_grail_and_n_pattern(df):
 
         if has_broken_out and touched_support and is_support_rebound:
             is_n_pattern = True
-            signals.append(f"📐 [N字ロールリバーサル] 旧高値({prior_resistance:,.0f}円)支持反発")
+            signals.append(f"📐 [N字・前の高値が支えに転換] 旧高値({prior_resistance:,.0f}円)付近で反発")
 
     return {
         "is_holy_grail": is_holy_grail,
