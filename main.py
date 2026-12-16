@@ -111,10 +111,17 @@ def get_unprocessed_market_dates():
         unprocessed = [trading_dates[-1]]
 
     if not unprocessed:
-        today_now = datetime.now(JST).strftime('%Y-%m-%d')
+        now_jst = datetime.now(JST)
+        today_now = now_jst.strftime('%Y-%m-%d')
         if today_now in trading_dates:
             result["already_done"] = True
             result["reason"] = f"本日（{today_now}）分は処理済みです（重複実行のため何もしません）。"
+            return result
+        if now_jst.weekday() < 5 and 15 <= now_jst.hour < 20:
+            result["reason"] = (
+                f"新しい営業日データが確認できませんでした（確定済み最新営業日 {trading_dates[-1]} は処理済み）。"
+                f"本日は休場日、または市場データの時系列反映待ちの可能性があります。"
+            )
             return result
         result["reason"] = (f"新しい営業日はありません（確定済み最新営業日 {trading_dates[-1]} は処理済み）。"
                             f"本日は休場日です。")
@@ -136,11 +143,11 @@ def get_unprocessed_market_dates():
     if ready and not pending:
         result["reason"] = f"未処理の営業日 {len(ready)} 件を検出: {', '.join(ready)}"
     elif ready and pending:
-        result["reason"] = (f"処理可能: {', '.join(ready)} / yfinance未反映のため保留: {', '.join(pending)}")
+        result["reason"] = (f"処理可能: {', '.join(ready)} / 株価時系列データ未反映のため保留: {', '.join(pending)}")
     else:
-        latest_yf = max(available) if available else "取得失敗"
-        result["reason"] = (f"東証は営業日（{', '.join(pending)}）ですが、分析用データ（yfinance）に未反映です"
-                            f"（yfinance上の最新: {latest_yf}）。")
+        latest_avail = max(available) if available else "取得失敗"
+        result["reason"] = (f"東証は営業日（{', '.join(pending)}）ですが、Yahoo!ファイナンス（日本）の株価時系列データに未反映です"
+                            f"（取得可能な最新日: {latest_avail}）。")
     return result
 
 def _strip_html(text):

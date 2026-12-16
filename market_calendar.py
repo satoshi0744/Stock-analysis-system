@@ -97,6 +97,16 @@ def get_trading_dates(now=None):
     )
     if now < confirmed:
         dates = [d for d in dates if d != today_str]
+    elif now.weekday() < 5 and today_str not in dates and "yfinance" not in source:
+        # 平日15:45以降にYahoo!ファイナンス（日本）の時系列へ当日行が未反映の場合、
+        # 予備ソース（yfinance ^N225）で当日が営業日かどうか補助確認し、「休場日」誤判定を防ぐ
+        try:
+            yf_dates = _fetch_from_yfinance_nikkei()
+            if today_str in yf_dates:
+                dates = sorted(set(dates) | {today_str})
+                source = f"{source}（当日営業日確認: yfinance ^N225）"
+        except Exception:
+            pass
     return dates, source
 
 

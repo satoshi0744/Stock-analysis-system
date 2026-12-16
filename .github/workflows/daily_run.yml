@@ -1,8 +1,8 @@
 name: Market Intelligence (Step 2)
 
 on:
-  schedule:
-    - cron: '37 9 * * 1-5' # UTC 09:37 = JST 18:37に実行（サーバー混雑ピークを避ける端数分）
+  # GitHub Actions標準のschedule(cron)は15〜21時間ほど大幅に遅延するため廃止し、
+  # Google Apps Script等の外部トリガーおよび手動からの workflow_dispatch に一本化
   workflow_dispatch:
     inputs:
       force:
