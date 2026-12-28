@@ -448,6 +448,58 @@ def build_email_body(watch_results, scan_results, target_latest_date, unprocesse
     return "\n".join(lines)
 
 
+def check_data_completeness(watch_results, scan_results, target_date):
+    """
+    レポート生成・メール配信前に、当日データの取得健全性を検証するフェイルセーフ。
+    大半の銘柄が未反映・取得失敗している異常状態のまま配信・履歴保存することを防ぐ。
+
+    戻り値: (is_ok: bool, issues: list[str], summary_lines: list[str])
+    """
+    issues = []
+    summary = []
+
+    # 1. 日経平均（相場環境）のチェック
+    market_info = (scan_results or {}).get("market_info") or {}
+    nk_data = market_info.get("nikkei_data") or {}
+    if not nk_data.get("close"):
+        issues.append(f"日経平均の当日データ取得失敗（{market_info.get('text', '不明')}）")
+        summary.append(f"・日経平均：取得失敗（{market_info.get('text', '不明')}）")
+    else:
+        summary.append(f"・日経平均：取得成功（終値 {nk_data.get('close'):,}円）")
+
+    # 2. 監視銘柄のチェック（過半数がエラー・未反映なら異常）
+    watch_total = len(watch_results or [])
+    if watch_total > 0:
+        watch_errors = [w for w in watch_results if w.get("error")]
+        watch_ok = watch_total - len(watch_errors)
+        summary.append(f"・監視銘柄：成功 {watch_ok}/{watch_total} 銘柄（失敗 {len(watch_errors)} 銘柄）")
+        if watch_ok == 0 or (len(watch_errors) / watch_total) >= 0.5:
+            err_sample = "、".join(
+                f"{w.get('code')}({w.get('error_msg', 'エラー')})" for w in watch_errors[:3]
+            )
+            issues.append(
+                f"監視銘柄の過半数が取得失敗（失敗 {len(watch_errors)}/{watch_total} 銘柄 / 例: {err_sample}）"
+            )
+
+    # 3. 市場スキャン対象（100銘柄）のチェック（当日データ取得率70%未満なら異常）
+    scan_stats = (scan_results or {}).get("scan_stats") or {}
+    scan_total = int(scan_stats.get("total", 0))
+    if scan_total > 0:
+        scan_ok = int(scan_stats.get("ok", 0))
+        scan_missing = int(scan_stats.get("missing", 0))
+        ok_rate = scan_ok / scan_total
+        summary.append(
+            f"・市場スキャン：当日データ取得 {scan_ok}/{scan_total} 銘柄（成功率 {ok_rate * 100:.1f}% / 欠損 {scan_missing} 銘柄）"
+        )
+        if ok_rate < 0.70:
+            missing_sample = ", ".join(scan_stats.get("missing_codes", [])[:5])
+            issues.append(
+                f"市場スキャンの当日データ取得率が著しく低下（{scan_ok}/{scan_total} 銘柄 = {ok_rate * 100:.1f}% / 欠損例: {missing_sample}）"
+            )
+
+    return (len(issues) == 0), issues, summary
+
+
 def main():
     today_str = datetime.now(JST).strftime('%Y-%m-%d')
     gemini_api_key = load_api_key()
@@ -515,9 +567,33 @@ def main():
     scan_results = scan_b_type(target_date_str=target_latest_date, api_key=gemini_api_key)
     print(f"✅ スキャン完了: A群 {len(scan_results['scan_a'])}銘柄 / B群 {len(scan_results['scan_b'])}銘柄")
 
+    # 🛡️ 異常検知ガード: 大半の銘柄が未反映・取得失敗している場合は不完全レポートを配信・保存しない
+    is_complete, completeness_issues, completeness_summary = check_data_completeness(
+        watch_results=watch_results,
+        scan_results=scan_results,
+        target_date=target_latest_date,
+    )
+    if not is_complete:
+        print(f"🚨 [ABORT] データ取得不全を検知したため、レポート配信・履歴保存を中止します ({target_latest_date}):")
+        for issue in completeness_issues:
+            print(f"   - {issue}")
+        alert_subject = f"⚠️【取得異常・配信中止】株価データ取得不全のためレポート中止 [{target_latest_date}]"
+        alert_body = (
+            f"本日対象（{target_latest_date} 終値）の株価データ取得において異常な欠損を検知したため、\n"
+            f"不完全なレポートの配信および履歴保存を中止しました。\n\n"
+            f"【検知された異常】\n"
+            + "\n".join(f"・{msg}" for msg in completeness_issues)
+            + "\n\n【取得状況サマリー】\n"
+            + "\n".join(completeness_summary)
+            + f"\n・実行時刻（JST）：{datetime.now(JST).strftime('%Y-%m-%d %H:%M')}\n\n"
+            + "※この状態は履歴に「処理済み」として保存されていません。原因（データ供給元の一時障害・アクセス制限等）が解消され次第、再実行すれば正常なレポートが生成・配信されます。\n"
+        )
+        send_email(alert_body, subject=alert_subject)
+        sys.exit(1)
+
     print("\n📊 ダッシュボードの生成を開始...")
     os.makedirs("public", exist_ok=True)
-    prev_report = load_previous_report()
+    prev_report = load_previous_report(exclude_date=target_latest_date)
     generate_files(watch_results, scan_results, prev_report=prev_report, data_date=target_latest_date)
     print(f"✅ ダッシュボード生成完了: public/index.html (データ基準日: {target_latest_date})")
     

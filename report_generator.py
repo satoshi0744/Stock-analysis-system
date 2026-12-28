@@ -4,13 +4,13 @@ from datetime import datetime, timedelta, timezone
 
 JST = timezone(timedelta(hours=9))
 
-def load_previous_report():
+def load_previous_report(exclude_date=None):
     history_dir = "public/history"
     if os.path.exists(history_dir):
         files = sorted([f for f in os.listdir(history_dir) if f.endswith(".json")], reverse=True)
-        now_date = datetime.now(JST).strftime('%Y-%m-%d')
+        skip_date = exclude_date if exclude_date else datetime.now(JST).strftime('%Y-%m-%d')
         for f_name in files:
-            if f_name != f"{now_date}.json":
+            if f_name != f"{skip_date}.json":
                 try:
                     with open(os.path.join(history_dir, f_name), "r", encoding="utf-8") as f:
                         return json.load(f)

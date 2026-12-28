@@ -238,14 +238,20 @@ def process_ticker(code, name, start_str, end_str, is_good_market, expected_date
         try:
             df = get_stock_df(code, target_date_str=expected_date)
             if df.empty:
-                return None
+                if attempt < max_retries - 1:
+                    time.sleep(base_wait * (2 ** attempt))
+                    continue
+                return {"status": "missing_data", "code": code, "name": name}
             
             df = df.dropna(subset=['Close'])
             if len(df) < 200:
-                return None
-            # 日付照合ガード: 最終行が対象日でなければ採用しない
+                return {"status": "insufficient_history", "code": code, "name": name}
+            # 日付照合ガード: 最終行が対象日でなければ採用しない（リトライ後に欠損カウント）
             if expected_date and df.index[-1].strftime('%Y-%m-%d') != expected_date:
-                return None
+                if attempt < max_retries - 1:
+                    time.sleep(base_wait * (2 ** attempt))
+                    continue
+                return {"status": "missing_data", "code": code, "name": name}
             df['MA25'] = df['Close'].rolling(window=25).mean()
             df['MA75'] = df['Close'].rolling(window=75).mean()
             df['MA200'] = df['Close'].rolling(window=200).mean()
@@ -255,7 +261,8 @@ def process_ticker(code, name, start_str, end_str, is_good_market, expected_date
             prev = df.iloc[-2]
             
             vol_avg20 = df['Volume'].rolling(window=20).mean().iloc[-2]
-            if vol_avg20 == 0 or pd.isna(vol_avg20): return None
+            if vol_avg20 == 0 or pd.isna(vol_avg20):
+                return {"status": "ok_no_signal", "code": code}
             
             vol_ratio = latest['Volume'] / vol_avg20
             
@@ -272,7 +279,7 @@ def process_ticker(code, name, start_str, end_str, is_good_market, expected_date
 
             if vol_ratio >= 1.5 or is_holy_grail or is_n_pattern or (is_pullback and vol_ratio >= 1.2):
                 if pd.isna(latest['Close']) or pd.isna(prev['Close']):
-                    return None
+                    return {"status": "ok_no_signal", "code": code}
                 price_diff = int(latest['Close'] - prev['Close'])
                 price = int(latest['Close'])
                 ma200 = latest['MA200']
@@ -366,19 +373,19 @@ def process_ticker(code, name, start_str, end_str, is_good_market, expected_date
                     rr_data=rr_data, candle_data=candle_analysis, signals=signals
                 )
                 
-                return {"group": group, "data": {
+                return {"status": "signal", "group": group, "data": {
                     "code": code, "name": name, "price": price, "vol_ratio": round(float(vol_ratio), 1),
                     "price_diff": price_diff, "signals": signals, "history_data": history_data,
                     "position": "200日線上" if is_above_ma200 else "200日線下",
                     "rsi": rsi, "rsi_trend": rsi_trend, "vol_text": vol_text, "ai_comment": ai_comment,
                     "risk_reward": rr_data, "candlestick": candle_analysis
                 }}
-            return None
+            return {"status": "ok_no_signal", "code": code}
         except Exception:
             if attempt < max_retries - 1:
                 time.sleep(base_wait * (2 ** attempt))
             else:
-                return None
+                return {"status": "missing_data", "code": code, "name": name}
 
 # 🚨【修正】api_key を受け取るように変更
 def scan_b_type(target_date_str=None, api_key=""):
@@ -399,16 +406,33 @@ def scan_b_type(target_date_str=None, api_key=""):
     
     scan_a = []
     scan_b = []
+    ok_count = 0
+    missing_codes = []
     
-    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as executor:
+    # 外部データ取得のアクセス集中によるブロックを防ぐため並列数を3に抑制
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as executor:
         futures = {executor.submit(process_ticker, code, name, start_str, end_str, is_good_market, target_date_str): code for code, name in universe.items()}
         for future in concurrent.futures.as_completed(futures):
+            code = futures[future]
             result = future.result()
-            if result is not None:
+            if not result or result.get("status") == "missing_data":
+                missing_codes.append(code)
+                continue
+            ok_count += 1
+            if result.get("status") == "signal":
                 if result["group"] == "A":
                     scan_a.append(result["data"])
                 elif result["group"] == "B":
                     scan_b.append(result["data"])
+
+    total_universe = len(universe)
+    scan_stats = {
+        "total": total_universe,
+        "ok": ok_count,
+        "missing": len(missing_codes),
+        "missing_codes": sorted(missing_codes),
+    }
+    print(f"📊 市場スキャン取得統計: 当日データ正常 {ok_count}/{total_universe} 銘柄（欠損 {len(missing_codes)} 銘柄）")
 
     # 🚨【新規追加】A群から「一推し銘柄」を1つだけ選定し、大胆予測を取得
     if scan_a:
@@ -441,5 +465,6 @@ def scan_b_type(target_date_str=None, api_key=""):
     return {
         "market_info": {"is_good": is_good_market, "text": market_text, "nikkei_data": nikkei_data},
         "scan_a": scan_a,
-        "scan_b": scan_b
+        "scan_b": scan_b,
+        "scan_stats": scan_stats,
     }

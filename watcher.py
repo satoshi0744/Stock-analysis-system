@@ -77,6 +77,9 @@ def process_watch_ticker(code, name, start_str, end_str, api_key, expected_date=
             df = get_stock_df(code, target_date_str=expected_date)
             
             if df.empty:
+                if attempt < max_retries - 1:
+                    time.sleep(base_wait * (2 ** attempt))
+                    continue
                 return {"code": code, "name": name, "error": True, "error_msg": "データ取得失敗"}
                 
             # 欠損値（夜間プレースホルダーや未確定行）の除外
@@ -85,8 +88,11 @@ def process_watch_ticker(code, name, start_str, end_str, api_key, expected_date=
             if len(df) < 200:
                 return {"code": code, "name": name, "error": True, "error_msg": "データ不足（新規上場など）"}
 
-            # 日付照合ガード: 最終行が対象日でなければ、古いデータを当日扱いしない
+            # 日付照合ガード: 最終行が対象日でなければ、古いデータを当日扱いしない（リトライ後にエラー確定）
             if expected_date and df.index[-1].strftime('%Y-%m-%d') != expected_date:
+                if attempt < max_retries - 1:
+                    time.sleep(base_wait * (2 ** attempt))
+                    continue
                 return {"code": code, "name": name, "error": True,
                         "error_msg": f"対象日({expected_date})のデータ未反映（最新: {df.index[-1].strftime('%Y-%m-%d')}）"}
             
