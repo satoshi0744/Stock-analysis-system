@@ -117,7 +117,9 @@ def process_watch_ticker(code, name, start_str, end_str, api_key, expected_date=
                 return {"code": code, "name": name, "error": True, "error_msg": "終値データ欠損(NaN)"}
             
             price = int(latest['Close'])
-            price_diff = int(latest['Close'] - prev['Close'])
+            prev_close_val = float(prev['Close'])
+            price_diff = int(latest['Close'] - prev_close_val)
+            price_diff_pct = round((latest['Close'] - prev_close_val) / prev_close_val * 100.0, 2) if prev_close_val > 0 else 0.0
             rsi = round(latest['RSI'], 1)
             prev_rsi = round(prev['RSI'], 1) if pd.notna(prev['RSI']) else rsi
             ma200 = latest['MA200']
@@ -194,6 +196,9 @@ def process_watch_ticker(code, name, start_str, end_str, api_key, expected_date=
             if rr_data:
                 signals.append(f"⚖️ R/R 1:{rr_data['rr_ratio']}")
 
+            # 最新ニュースはAPIキーの有無にかかわらず取得し、メール・ダッシュボードでも参照可能にする
+            news_list = fetch_recent_news(code, limit=3)
+
             # 💡 【追加】本物のAI (IPPO) による分析を実行
             if api_key:
                 tech_data = {
@@ -213,8 +218,9 @@ def process_watch_ticker(code, name, start_str, end_str, api_key, expected_date=
                     tech_data['直近1年(52週)レンジ'] = f"{lt_ctx['low_1y']:,}円 〜 {lt_ctx['high_1y']:,}円 (高値比 {lt_ctx['pct_from_1y_high']:+}%)"
                     tech_data[f"長期({lt_ctx['years_span']}年)レンジ位置"] = f"{lt_ctx['low_10y']:,}円 〜 {lt_ctx['high_10y']:,}円 (水準 {lt_ctx['pos_in_10y_range_pct']}%)" 
 
-                news_list = fetch_recent_news(code, limit=3) # 最新ニュースを3件取得
                 ai_comment = get_ai_analysis(code, price, tech_data, news_list, api_key)
+                if not ai_comment or "【APIエラー】" in ai_comment or len(ai_comment.strip()) < 10:
+                    ai_comment = generate_watch_comment(signals, rsi, position, ma25_trend, vol_ratio, rr_data=rr_data, candle_data=candle_analysis)
             else:
                 # APIキーがない場合は従来の定型文を使う
                 ai_comment = generate_watch_comment(signals, rsi, position, ma25_trend, vol_ratio, rr_data=rr_data, candle_data=candle_analysis)
@@ -235,9 +241,9 @@ def process_watch_ticker(code, name, start_str, end_str, api_key, expected_date=
                 })
 
             return {
-                "code": code, "name": name, "price": price, "price_diff": price_diff,
+                "code": code, "name": name, "price": price, "price_diff": price_diff, "price_diff_pct": price_diff_pct,
                 "rsi": rsi, "rsi_trend": rsi_trend, "vol_text": vol_text, "position": position, "signals": signals,
-                "history_data": history_data, "ai_comment": ai_comment, "error": False,
+                "history_data": history_data, "ai_comment": ai_comment, "news": news_list, "error": False,
                 "risk_reward": rr_data, "candlestick": candle_analysis
             }
         except Exception as e:

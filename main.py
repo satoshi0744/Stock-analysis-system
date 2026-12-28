@@ -14,6 +14,11 @@ from watcher import analyze_watch_tickers
 from report_generator import generate_files, load_previous_report
 from market_calendar import get_trading_dates, get_available_price_dates
 from portfolio_tracker import evaluate_portfolio, format_portfolio_email_section
+from audit_tracker import (
+    evaluate_past_recommendations,
+    format_audit_email_section,
+    format_audit_one_liner,
+)
 
 # 日本時間のタイムゾーン設定
 JST = timezone(timedelta(hours=9))
@@ -159,6 +164,8 @@ def _strip_html(text):
     s = re.sub(r"</(p|div|li|h[1-6]|ul|ol)>", "\n", s, flags=re.IGNORECASE)
     s = re.sub(r"<li[^>]*>", "・", s, flags=re.IGNORECASE)
     s = re.sub(r"<[^>]+>", "", s)
+    # 閉じ損ねた不完全なHTMLタグ片（例: "<div..." や末尾の "<"）を除去
+    s = re.sub(r"<[^>]*$", "", s)
     s = html.unescape(s)
     lines = [ln.strip() for ln in s.splitlines()]
     cleaned = []
@@ -189,9 +196,9 @@ def _translate_signal_plain(sig):
         return "⚠️ 高値圏での反落警戒（上値が重い形）"
     if "罠警戒" in sig:
         if "当日陰線" in sig:
-            return "⚠️ 売り圧力あり（寄り付きより下落）"
+            return "⚠️ 始値より安く引け（当日の売り優勢）"
         if "上ヒゲ" in sig:
-            return "⚠️ 売り圧力あり（上ヒゲが長く上値が重い）"
+            return "⚠️ 上ヒゲ長く押し戻され（高値で売られた形）"
         return "⚠️ 短期の反落に注意"
     if "ゴールデンクロス" in sig:
         return "🌟 上昇トレンド転換のサイン（中期線が長期線を上抜け）"
@@ -248,21 +255,26 @@ def _truncate_sentence(text, max_chars=200):
     return cut + "…"
 
 
-def _extract_watch_outlook(ai_comment):
+def _extract_watch_outlook(ai_comment, max_chars=180):
     """監視銘柄のai_commentから見通し・判断ポイント部分だけを簡潔に抽出する。"""
     plain = _strip_html(ai_comment)
-    if not plain:
+    if not plain or "【APIエラー】" in plain or len(plain.strip()) < 5:
         return ""
     for marker in ("IPPOの見通し・判断ポイント", "IPPOの分析見解"):
         if marker in plain:
             after = plain.split(marker, 1)[1].strip()
             lines = [ln for ln in after.splitlines() if ln.strip()]
-            return _truncate_sentence(" ".join(lines), max_chars=210)
-    return _truncate_sentence(" ".join(plain.splitlines()), max_chars=210)
+            text = " ".join(lines).strip()
+            if len(text) >= 5:
+                return _truncate_sentence(text, max_chars=max_chars)
+    joined = " ".join(plain.splitlines()).strip()
+    if len(joined) < 5:
+        return ""
+    return _truncate_sentence(joined, max_chars=max_chars)
 
 
 def _extract_bold_prediction(item):
-    """一推し銘柄のAI予測（なければ定型コメント）をメール向けに読みやすく整形する。"""
+    """一推し候補の二視点AI審査（強気派 vs 慎重派）をメール向けに読みやすく整形する。"""
     raw = item.get("bold_prediction") or item.get("ai_comment") or ""
     plain = _strip_html(raw)
     if not plain:
@@ -271,36 +283,88 @@ def _extract_bold_prediction(item):
     for ln in plain.splitlines():
         if any(h in ln for h in ("チャートのポイントと今後の予測", "渾身の大大胆予測シナリオ", "大胆予測シナリオ")):
             continue
-        # 難解な用語が過去文体で混ざった場合の保険置換
         ln = ln.replace("聖杯・20日線押し目", "約1か月線での押し目反発")
         ln = ln.replace("N字ロールリバーサル", "前の高値が支えに転換するN字上昇")
+        if "【最終判定：" in ln:
+            out_lines.append(ln)
+            continue
         if not ln.startswith("・"):
             ln = f"・{ln}"
         out_lines.append(ln)
-    return "\n".join(out_lines[:5])
+    return "\n".join(out_lines[:6])
 
 
-def _lookup_close_from_csv(code, target_date):
-    """data/prices/{code}.csv から指定営業日の終値を取得する（翌日スキャン圏外銘柄の追跡用）。"""
-    base_dir = os.path.dirname(os.path.abspath(__file__))
-    clean = str(code).replace("^", "").replace(".T", "").strip()
-    csv_path = os.path.join(base_dir, "data", "prices", f"{clean}.csv")
-    if not os.path.exists(csv_path):
-        return None
-    try:
-        with open(csv_path, "r", encoding="utf-8-sig") as f:
-            for line in f:
-                if line.startswith(target_date):
-                    parts = line.strip().split(",")
-                    if len(parts) >= 5:
-                        return int(round(float(parts[4])))
-    except Exception:
-        pass
+def build_email_subject(scan_results, target_latest_date):
+    """件名を見ただけで『買い検討／様子見／見送り』が3秒で分かる件名を生成する。"""
+    scan_a = (scan_results or {}).get("scan_a") or []
+    short_date = target_latest_date[5:].replace("-", "/") if len(target_latest_date) >= 10 else target_latest_date
+    if not scan_a:
+        return f"【⏸️本日は見送り】投資戦略レポート [{short_date} 終値]"
+    top = scan_a[0]
+    verdict = top.get("ai_verdict") or ""
+    more_txt = f" 他{len(scan_a)-1}件" if len(scan_a) > 1 else ""
+    if verdict == "SKIP":
+        return f"【🔴AI見送り判定】投資戦略レポート [{short_date} 終値]"
+    if verdict == "GO":
+        return f"【🟢買い検討あり】{top['code']} {top['name']}{more_txt}｜投資レポート [{short_date}]"
+    return f"【🟡様子見候補あり】{top['code']} {top['name']}{more_txt}｜投資レポート [{short_date}]"
+
+
+def _calc_watch_diff_pct(item):
+    """監視銘柄の前日比(%)を返す（旧履歴JSONにprice_diff_pctが無い場合はhistory_dataから補完）。"""
+    if item.get("price_diff_pct") is not None:
+        return float(item["price_diff_pct"])
+    price = item.get("price")
+    diff = item.get("price_diff")
+    if price and diff is not None:
+        prev = price - diff
+        if prev > 0:
+            return round(diff / prev * 100.0, 2)
     return None
 
 
-def build_email_body(watch_results, scan_results, target_latest_date, unprocessed_dates, today_str, prev_report=None, pages_url="", portfolio_eval=None):
-    """専門用語をかみ砕き、チャートのポイントと今後の予測を含めた読みやすいメール本文を生成する。"""
+def _format_watch_entry(item):
+    """監視銘柄1件の動き・サイン・ニュース・AI分析を見やすく整形する。"""
+    if item.get("error"):
+        return f"・{item['code']} {item['name']}：{item['error_msg']}"
+    diff = item.get("price_diff", 0)
+    diff_str = f"+{diff:,}円" if diff > 0 else (f"{diff:,}円" if diff < 0 else "±0円")
+    pct = _calc_watch_diff_pct(item)
+    pct_str = f" / {pct:+.1f}%" if pct is not None else ""
+    pos_plain = "長期上昇帯" if item.get("position") == "200日線上" else "長期線の下"
+    rsi = item.get("rsi", "-")
+
+    p_sigs = [
+        s for s in (_translate_signal_plain(x) for x in item.get("signals", []))
+        if s and "長期上昇トレンド" not in s
+    ]
+    entry = [f"・{item['code']} {item['name']}：{item['price']:,}円（{diff_str}{pct_str} ｜ {pos_plain}・RSI {rsi}）"]
+    if p_sigs:
+        entry.append(f"  サイン：{' ／ '.join(p_sigs[:2])}")
+
+    rr_txt = _format_rr_plain(item.get("risk_reward"))
+    if rr_txt and any(("始値より安く" not in s and "上ヒゲ長く" not in s) for s in p_sigs):
+        entry.append(f"  価格目安：{rr_txt}")
+
+    news_list = item.get("news") or []
+    if news_list:
+        top_title = str(news_list[0].get("title", "")).strip()
+        if top_title:
+            if len(top_title) > 70:
+                top_title = top_title[:70] + "…"
+            entry.append(f"  ニュース：{top_title}")
+
+    outlook = _extract_watch_outlook(item.get("ai_comment", ""), max_chars=180)
+    if outlook:
+        entry.append(f"  分析：{outlook}")
+    else:
+        entry.append("  分析：テクニカル指標は上記参照（AIコメント取得なし）")
+
+    return "\n".join(entry)
+
+
+def build_email_body(watch_results, scan_results, target_latest_date, unprocessed_dates, today_str, prev_report=None, pages_url="", portfolio_eval=None, audit_res=None):
+    """冒頭3秒で結論が分かり、過去推奨の自動答え合わせと監視銘柄の動き・ニュース・分析を備えたメール本文を生成する。"""
     market_info = scan_results.get("market_info", {})
     scan_a = scan_results.get("scan_a", [])
     scan_b = scan_results.get("scan_b", [])
@@ -311,135 +375,117 @@ def build_email_body(watch_results, scan_results, target_latest_date, unprocesse
     if len(unprocessed_dates) > 1:
         lines.append(f"（※未反映だった過去営業日 {', '.join(unprocessed_dates[:-1])} のデータも蓄積・保存完了しました）\n")
 
-    # 1. 相場環境
+    # 1. 冒頭3秒サマリー（今日の結論・相場・過去通信簿）
     nk = market_info.get("nikkei_data") or {}
-    nk_str = ""
+    nk_short = ""
     if nk.get("close"):
         diff = nk.get("diff", 0)
         sign = "+" if diff > 0 else ""
-        nk_str = f"日経平均：{nk['close']:,}円（前日比 {sign}{diff:,}円）\n"
+        nk_short = f"日経平均 {nk['close']:,}円（{sign}{diff:,}円）"
     m_text = market_info.get("text", "")
-    if market_info.get("is_good"):
-        stance = "相場全体が上向きのため、本命サイン銘柄を素直に狙いやすい地合いです。"
+
+    if not scan_a:
+        action_summary = "⏸️ 本日は買い見送り（厳格な押し目条件を満たす銘柄なし）"
     else:
-        stance = "相場全体が調整・警戒局面のため、強い上昇トレンドを保つ個別銘柄だけ厳選する場面です。"
-    lines.append(f"【今日の相場環境（{target_latest_date} 終値）】")
-    lines.append(f"{nk_str}{m_text}\n{stance}\n")
+        top = scan_a[0]
+        verdict = top.get("ai_verdict", "WAIT")
+        more_s = f" ／ 他 {len(scan_a)-1}件" if len(scan_a) > 1 else ""
+        if verdict == "GO":
+            action_summary = f"🟢 買い検討候補あり（最有力：{top['code']} {top['name']}{more_s}）"
+        elif verdict == "SKIP":
+            action_summary = f"🔴 AI慎重審査により見送り推奨（テクニカル候補：{top['code']} {top['name']}）"
+        else:
+            action_summary = f"🟡 様子見候補あり（最有力：{top['code']} {top['name']}{more_s} ／ 地合い・寄り付き確認）"
 
-    # 2. 前回本命銘柄の翌日追跡（昨日の情報の連続性）
-    prev_scan_a = []
-    if isinstance(prev_report, dict):
-        prev_scan_a = prev_report.get("scan_a") or (
-            prev_report.get("scan_data").get("scan_a") if isinstance(prev_report.get("scan_data"), dict) else []
-        ) or []
-    if prev_scan_a:
-        prev_date = prev_report.get("data_date") or prev_report.get("date") or "前回"
-        today_map = {}
-        for item in (watch_results or []) + scan_a + scan_b:
-            if item.get("code") and item.get("price"):
-                today_map[str(item["code"])] = item["price"]
-        tracked = []
-        for p_item in prev_scan_a[:3]:
-            code = str(p_item.get("code", ""))
-            p_price = p_item.get("price")
-            cur_price = today_map.get(code) or _lookup_close_from_csv(code, target_latest_date)
-            if p_price and cur_price:
-                chg = (cur_price - p_price) / p_price * 100
-                sign = "+" if chg > 0 else ""
-                tracked.append(f"・{code} {p_item.get('name', '')}：{p_price:,}円 → {cur_price:,}円（{sign}{chg:.1f}%）")
-        if tracked:
-            lines.append(f"【📌 前回（{prev_date}）本命銘柄の翌日うごき】")
-            lines.extend(tracked)
-            lines.append("")
+    lines.append(f"【📌 今日の結論（{target_latest_date} 終値）】")
+    lines.append(f"① 推奨判断：{action_summary}")
+    lines.append(f"② 相場環境：{nk_short} ｜ {m_text}")
+    lines.append(f"③ 過去検証：{format_audit_one_liner(audit_res)}\n")
 
-    # 3. 今日の一推し ＆ その他の本命候補
+    # 2. 今日の一推し候補 ＆ 二視点AI審査（強気派 vs 慎重派）
     if scan_a:
         top = scan_a[0]
         vol_r = top.get("vol_ratio", 1.0)
-        vol_desc = f"出来高急増 {vol_r}倍" if vol_r >= 1.5 else f"出来高 {vol_r}倍（通常水準）"
+        vol_desc = f"出来高急増 {vol_r}倍" if vol_r >= 1.5 else f"出来高 {vol_r}倍（平均以上）"
+        pb_pct = top.get("pullback_from_h10_pct")
+        pb_desc = f" / 直近高値から-{pb_pct:.1f}%押し目" if pb_pct else ""
         plain_sigs = [s for s in (_translate_signal_plain(x) for x in top.get("signals", [])) if s and "長期上昇トレンド" not in s]
-        sig_line = " ＋ ".join(plain_sigs) if plain_sigs else "本命条件クリア"
+        sig_line = " ＋ ".join(plain_sigs) if plain_sigs else "厳格押し目条件クリア"
         horizon = _suggest_holding_horizon(top.get("signals", []))
         rr_line = _format_rr_plain(top.get("risk_reward"))
 
         lines.append("━━━━━━━━━━━━━━━━━━━━")
-        lines.append(f"【🌟 今日の一推し】{top['code']} {top['name']}（終値 {top['price']:,}円 / {vol_desc}）")
-        lines.append(f"・サイン：{sig_line}")
+        lines.append(f"【🌟 今日の一推し候補】{top['code']} {top['name']}（終値 {top['price']:,}円 / {vol_desc}{pb_desc}）")
+        lines.append(f"・サイン：{sig_line}（RSI {top.get('rsi', '-')}）")
         lines.append(f"・目安期間：{horizon}")
         if rr_line:
             lines.append(f"・価格目安：{rr_line}")
         pred_text = _extract_bold_prediction(top)
         if pred_text:
-            lines.append("\n■ チャートのポイントと今後の予測（AI分析）")
+            lines.append("\n■ AI二視点審査（強気派 vs 慎重派）")
             lines.append(pred_text)
         lines.append("━━━━━━━━━━━━━━━━━━━━\n")
 
         if len(scan_a) > 1:
             lines.append(f"【🎯 その他の本命候補（{len(scan_a) - 1}銘柄）】")
-            for item in scan_a[1:5]:
+            for item in scan_a[1:4]:
                 p_sigs = [s for s in (_translate_signal_plain(x) for x in item.get("signals", [])) if s and "長期上昇トレンド" not in s]
-                s_join = " / ".join(p_sigs) if p_sigs else "本命条件クリア"
+                s_join = " / ".join(p_sigs) if p_sigs else "厳格条件クリア"
                 h_txt = _suggest_holding_horizon(item.get("signals", []))
                 rr_txt = _format_rr_plain(item.get("risk_reward"))
-                lines.append(f"・{item['code']} {item['name']}（終値 {item['price']:,}円 / 出来高 {item.get('vol_ratio', '-')}倍）")
+                lines.append(f"・{item['code']} {item['name']}（終値 {item['price']:,}円 / 出来高 {item.get('vol_ratio', '-')}倍 / RSI {item.get('rsi', '-')}）")
                 lines.append(f"  サイン：{s_join}（{h_txt}）")
                 if rr_txt:
                     lines.append(f"  価格目安：{rr_txt}")
             lines.append("")
     else:
         lines.append("【🎯 本日の本命サイン銘柄】")
-        lines.append("・本日は本命条件を満たす銘柄はありませんでした（無理に買わず様子見が有効な日です）。\n")
+        lines.append("・厳格フィルター（出来高1.0倍以上・過熱除外・高値から2%以上押し目）を満たす銘柄はありませんでした。無理に買わず様子見が有効な日です。\n")
 
-    # 3.5 見守り中の推奨銘柄 推移＆10銘柄超過時の見直し案内
-    if portfolio_eval is not None:
+    # 3. 過去推奨の自動答え合わせ ＆ 本命通信簿（言いっぱなし防止）
+    if audit_res:
+        audit_section = format_audit_email_section(audit_res)
+        if audit_section:
+            lines.append(audit_section)
+
+    # 3.5 見守り中の推奨銘柄（手動登録がある場合のみ表示）
+    if portfolio_eval is not None and portfolio_eval.get("active_count", 0) > 0:
         top_pick = scan_a[0] if scan_a else None
         pf_section = format_portfolio_email_section(portfolio_eval, top_pick=top_pick)
         if pf_section:
             lines.append(pf_section)
 
-    # 4. 次点・参考注目銘柄（上位3件のみスッキリ）
-    if scan_b:
-        lines.append("【👀 参考・一服待ちの注目銘柄（上位3件）】")
-        for item in scan_b[:3]:
-            p_sigs = [s for s in (_translate_signal_plain(x) for x in item.get("signals", [])) if s and "長期上昇トレンド" not in s]
-            s_join = " / ".join(p_sigs[:2]) if p_sigs else "出来高増"
-            lines.append(f"・{item['code']} {item['name']}（終値 {item['price']:,}円 / 出来高 {item.get('vol_ratio', '-')}倍）：{s_join}")
-        lines.append("")
-
-    # 5. 監視銘柄（主要サイン点灯 vs その他 に2段分けしてノイズを抑える）
+    # 4. 監視銘柄（全銘柄の毎日の動き・ニュース・AI分析）
     active_watch = []
-    quiet_watch = []
+    other_watch = []
     for item in (watch_results or []):
         if item.get("error"):
-            quiet_watch.append(f"・{item['code']} {item['name']}：{item['error_msg']}")
+            other_watch.append(_format_watch_entry(item))
             continue
         p_sigs = [s for s in (_translate_signal_plain(x) for x in item.get("signals", [])) if s and "長期上昇トレンド" not in s]
-        # 陰線・上ヒゲの「売り圧力あり」単独は下段一覧へまとめ、主要サイン点灯銘柄のみ詳細表示
-        major_sigs = [s for s in p_sigs if "売り圧力あり" not in s]
-        diff = item.get("price_diff", 0)
-        diff_str = f"+{diff:,}" if diff > 0 else (f"{diff:,}" if diff < 0 else "±0")
-        pos_plain = "長期上昇帯" if item.get("position") == "200日線上" else "長期線の下"
+        major_sigs = [s for s in p_sigs if ("始値より安く" not in s and "上ヒゲ長く" not in s)]
+        formatted = _format_watch_entry(item)
         if major_sigs:
-            outlook = _extract_watch_outlook(item.get("ai_comment", ""))
-            rr_txt = _format_rr_plain(item.get("risk_reward"))
-            entry = [f"・{item['code']} {item['name']}：{item['price']:,}円（前日比 {diff_str}円 / {pos_plain}）"]
-            entry.append(f"  サイン：{' / '.join(p_sigs[:2])}")
-            if rr_txt:
-                entry.append(f"  目安：{rr_txt}")
-            if outlook:
-                entry.append(f"  見通し：{outlook}")
-            active_watch.append("\n".join(entry))
+            active_watch.append(formatted)
         else:
-            note = " / ⚠️売り圧力" if p_sigs else ""
-            quiet_watch.append(f"・{item['code']} {item['name']}：{item['price']:,}円（{diff_str}円 / {pos_plain} / RSI:{item.get('rsi', '-')}{note}）")
+            other_watch.append(formatted)
 
     if active_watch:
-        lines.append(f"【🔔 監視銘柄ハイライト（サイン点灯：{len(active_watch)}銘柄）】")
-        lines.extend(active_watch)
+        lines.append(f"【🔔 監視銘柄ハイライト（重要サイン点灯：{len(active_watch)}銘柄）】")
+        lines.append("\n\n".join(active_watch))
         lines.append("")
-    if quiet_watch:
-        lines.append("【📋 その他の監視銘柄】")
-        lines.extend(quiet_watch)
+    if other_watch:
+        lines.append(f"【📋 監視銘柄の動き・ニュース・分析（{len(other_watch)}銘柄）】")
+        lines.append("\n\n".join(other_watch))
+        lines.append("")
+
+    # 5. 参考・一服待ちの注目ログ（上位3件のみ簡潔に）
+    if scan_b:
+        lines.append("【👀 参考・本命除外ログ（上位3件：出来高不足・過熱・高値更新待ち等）】")
+        for item in scan_b[:3]:
+            p_sigs = [s for s in (_translate_signal_plain(x) for x in item.get("signals", [])) if s and "長期上昇トレンド" not in s]
+            s_join = " / ".join(p_sigs[:2]) if p_sigs else "動意確認"
+            lines.append(f"・{item['code']} {item['name']}（終値 {item['price']:,}円 / 出来高 {item.get('vol_ratio', '-')}倍 / RSI {item.get('rsi', '-')}）：{s_join}")
         lines.append("")
 
     if pages_url:
@@ -594,7 +640,14 @@ def main():
     print("\n📊 ダッシュボードの生成を開始...")
     os.makedirs("public", exist_ok=True)
     prev_report = load_previous_report(exclude_date=target_latest_date)
-    generate_files(watch_results, scan_results, prev_report=prev_report, data_date=target_latest_date)
+
+    audit_res = None
+    try:
+        audit_res = evaluate_past_recommendations(target_date=target_latest_date)
+    except Exception as e:
+        print(f"⚠️ 過去推奨の自動答え合わせ集計をスキップしました: {e}")
+
+    generate_files(watch_results, scan_results, prev_report=prev_report, data_date=target_latest_date, audit_res=audit_res)
     print(f"✅ ダッシュボード生成完了: public/index.html (データ基準日: {target_latest_date})")
     
     print("\n📧 メール配信準備中...")
@@ -622,8 +675,9 @@ def main():
         prev_report=prev_report,
         pages_url=pages_url,
         portfolio_eval=portfolio_eval,
+        audit_res=audit_res,
     )
-    subject = f"投資戦略レポート [{target_latest_date} 終値]"
+    subject = build_email_subject(scan_results, target_latest_date)
     send_email(body, subject=subject)
     
     print("\n🎉 [SUCCESS] すべての処理が正常に完了し、メール送信を予約しました！")

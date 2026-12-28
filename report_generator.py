@@ -1,6 +1,7 @@
 import json
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
+from audit_tracker import format_audit_html_section
 
 JST = timezone(timedelta(hours=9))
 
@@ -17,7 +18,7 @@ def load_previous_report(exclude_date=None):
                 except Exception: pass
     return None
 
-def generate_files(watch_data, scan_data_dict, prev_report=None, data_date=None):
+def generate_files(watch_data, scan_data_dict, prev_report=None, data_date=None, audit_res=None):
     os.makedirs("public", exist_ok=True)
     os.makedirs("public/history", exist_ok=True)
     
@@ -72,13 +73,16 @@ def generate_files(watch_data, scan_data_dict, prev_report=None, data_date=None)
         """
         
     reflection_html = ""
-    if prev_report and prev_report.get("scan_a"):
+    prev_scan_a_list = (prev_report.get("scan_a") or (prev_report.get("scan_data") or {}).get("scan_a") or []) if isinstance(prev_report, dict) else []
+    if audit_res:
+        reflection_html = format_audit_html_section(audit_res)
+    elif prev_scan_a_list:
         prev_date = prev_report.get("date", "前回")
         reflection_html += f'<h2 style="color: #b388ff; border-left: 4px solid #b388ff; margin-top: 25px; margin-bottom: 10px;">🔄 昨日のA群（本命）の答え合わせ [{prev_date}]</h2>'
         all_today_items = watch_data + scan_a + scan_b
         today_price_dict = {item["code"]: item.get("price") for item in all_today_items if "code" in item}
 
-        for prev_item in prev_report["scan_a"]:
+        for prev_item in prev_scan_a_list:
             code = prev_item.get("code")
             name = prev_item.get("name", "")
             prev_price = prev_item.get("price", 0)

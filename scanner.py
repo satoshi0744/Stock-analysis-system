@@ -98,8 +98,20 @@ def fetch_macro_data():
             pass
     return macro_info
 
-# 🚨 IPPOによる大胆予測（A群トップ銘柄専用）
-def get_ai_bold_prediction(ticker_code, name, price, tech_data, api_key, rr_data=None, candle_data=None):
+def parse_ai_verdict(ai_text):
+    """二視点AI審査の本文から最終判定（GO / WAIT / SKIP）を抽出する。"""
+    if not ai_text:
+        return "WAIT"
+    if "見送り推奨" in ai_text or "🔴" in ai_text:
+        return "SKIP"
+    if "様子見" in ai_text or "🟡" in ai_text:
+        return "WAIT"
+    if "買い検討" in ai_text or "🟢" in ai_text:
+        return "GO"
+    return "WAIT"
+
+# 🚨 IPPOによる二視点AI審査（TradingAgents式：強気派 vs 慎重派 -> 最終判定）
+def get_ai_bold_prediction(ticker_code, name, price, tech_data, api_key, rr_data=None, candle_data=None, market_text=""):
     if not api_key: return ""
     
     news_list = fetch_recent_news(ticker_code)
@@ -112,16 +124,17 @@ def get_ai_bold_prediction(ticker_code, name, price, tech_data, api_key, rr_data
     
     risk_info_lines = []
     if rr_data:
-        risk_info_lines.append(f"推奨損切りライン(SL): {rr_data.get('sl_price', 0):,}円 (-{rr_data.get('risk_pct', 0)}% / {rr_data.get('sl_type', '')})")
-        risk_info_lines.append(f"目標利確価格(TP): {rr_data.get('tp_price', 0):,}円 (+{rr_data.get('reward_pct', 0)}% / {rr_data.get('tp_type', '')})")
-        risk_info_lines.append(f"リスクリワード比: 1 : {rr_data.get('rr_ratio', 0)} ({rr_data.get('rr_eval', '')})")
+        risk_info_lines.append(f"撤退目安(損切りライン): {rr_data.get('sl_price', 0):,}円 (-{rr_data.get('risk_pct', 0)}% / {rr_data.get('sl_type', '')})")
+        risk_info_lines.append(f"目標株価(利確目安): {rr_data.get('tp_price', 0):,}円 (+{rr_data.get('reward_pct', 0)}% / {rr_data.get('tp_type', '')})")
+        risk_info_lines.append(f"損益バランス: 損1 : 益{rr_data.get('rr_ratio', 0)} ({rr_data.get('rr_eval', '')})")
     if candle_data:
-        shape_eval = "真の陽線ブレイク" if candle_data.get('is_pure_bullish') else "陰線/押し戻し懸念"
+        shape_eval = "陽線反発" if candle_data.get('is_pure_bullish') else "陰線/押し戻され懸念"
         risk_info_lines.append(f"ローソク足形状: 上ヒゲ率 {candle_data.get('upper_wick_ratio', 0)*100:.1f}% ({shape_eval})")
     risk_text = "\n".join([f"・{line}" for line in risk_info_lines]) if risk_info_lines else "特になし"
 
     prompt = f"""
 対象銘柄:{ticker_code} {name} / 現在値:{price}円
+日本株の全体地合い:{market_text or '不明'}
 個別テクニカルデータ:{tech_data}
 【重要】リスク管理・損益バランスデータ:
 {risk_text}
@@ -129,41 +142,46 @@ def get_ai_bold_prediction(ticker_code, name, price, tech_data, api_key, rr_data
 現在の世界マクロ経済データ:{macro_text}
 【重要】現在の世界・国内トップニュース:{macro_news_text}
 
-あなたはユーザーの投資判断を支えるAI参謀「IPPO」です。挨拶不要。
-この銘柄は本日の分析で最も優先度の高い「一推し銘柄」として選出されました。
-専門用語をかみ砕いたわかりやすい日本語で、以下のルールに従って出力してください。
+あなたはユーザーの資産を守る厳格な投資審査チーム（AI参謀「IPPO」）です。挨拶不要。
+この銘柄はテクニカル条件を通過した候補ですが、「無理に買いを勧める（イエスマン）」ことは厳禁です。
+強気派（買い根拠）と慎重派（買わない理由・リスク）の両面を突き合わせた上で、最終判定（買い検討／様子見／見送り推奨）を冷静に下してください。
 
 ※重要: ```html などのマークダウン記法は絶対に避け、純粋なHTMLタグとテキストのみを出力してください。
-※大げさな煽り表現（「栄えある」「極上の」等）や、未解説の専門用語（「聖杯」「ロールリバーサル」「ADX」「EMA」「SL」「TP」「R/R」等）は避け、「約1か月線での反発」「前の高値が支えに転換」「撤退目安」「目標株価」「損益バランス」など直感的な日本語で表現してください。
+※大げさな煽り表現や未解説の専門用語（「聖杯」「ロールリバーサル」「ADX」「EMA」「SL」「TP」「R/R」等）は使わず、「約1か月線での反発」「撤退目安」「目標株価」「損益バランス」など直感的な日本語で表現してください。
+※判定基準の厳守: 日経平均が200日線下の警戒局面にある、悪材料・決算跨ぎの急落リスクがある、あるいは過熱感・出来高不足などの明確な懸念がある場合は、遠慮なく「🟡 様子見・押し目待ち」または「🔴 見送り推奨」を選んでください。
 
 【出力構成ルール】
-「<h4>📈 チャートのポイントと今後の予測</h4>」という小見出しをつけ、必ず行頭に「・」を置いた3〜4項目の簡潔な箇条書きで出力すること。
-1. 【チャートの現在地】長期トレンドとの位置関係や、なぜ今が買い場候補なのか（高値掴みでない理由・押し目の位置など）を平易に説明。
-2. 【今後の値動き予測】今後1〜4週間でどの価格帯（目標株価）を目指す展開がメインシナリオか、ニュースや相場環境も踏まえて予測。
-3. 【注意点と撤退目安】想定と逆行した場合にどの価格を割ったら撤退（損切り）すべきか、リスク要因（出来高・過熱感・地合い等）を明記。
+1行目に必ず「<h4>【最終判定：🟢 買い検討】</h4>」「<h4>【最終判定：🟡 様子見・押し目待ち】</h4>」「<h4>【最終判定：🔴 見送り推奨】</h4>」のいずれか1つだけを出力し、その下に必ず行頭に「・」を置いた以下の4項目を簡潔な箇条書きで出力すること。
+・【強気派（買う理由）】なぜ今が押し目・反発の買い場候補といえるのか（チャート位置・ニュース追い風）。
+・【慎重派（買わない理由・リスク）】地合い・上値の重さ・悪材料・出来高など、失敗するシナリオを容赦なく指摘。
+・【1〜4週間の見通し】想定通りに動いた場合の目標株価と値動きイメージ。
+・【撤退目安】想定と逆行した場合にどの価格を割ったら損切りすべきか。
 """
     answer, _model, _err = call_gemini_api(prompt, api_key, timeout=30)
     if answer is not None:
         return answer.replace("\n・", "<br><br>・")
     return "【APIエラー】予測を取得できませんでした"
 
-def generate_ai_comment(group, vol_ratio, is_yosen, is_above_ma200, rsi, is_breakout, rr_data=None, candle_data=None, signals=None):
+def generate_ai_comment(group, vol_ratio, is_yosen, is_above_ma200, rsi, is_breakout, rr_data=None, candle_data=None, signals=None, exclude_reasons=None):
     sig_text = " ".join(signals or [])
     comment = ""
     if group == "A":
         if "押し目拾い型" in sig_text:
-            comment += f"【🎯押し目拾い型（本命・最安定）】出来高{vol_ratio}倍を伴い、MA75/200支持線からの陽線反発を確認。実配信トレースで5日後〜20日後にかけて最も安定した上昇優位性が確認されている主力パターンです。"
+            comment += f"【🎯押し目拾い型（厳格クリア）】出来高{vol_ratio}倍を伴い、直近高値から2%以上調整した位置で75日/200日支持線からの陽線反発を確認。過熱感もなく1週間〜1か月スイングの本命候補です。"
         elif "底打ち確認型" in sig_text:
-            comment += f"【🔄底打ち確認型（短期反発狙い）】出来高{vol_ratio}倍で売られすぎ水準からの反転を確認。実配信トレースでは5営業日以内の短期リバウンドで高勝率（77.8%）ですが、10日目付近の二番底に注意し短期利確を意識してください。"
-        elif ("聖杯" in sig_text) or ("一時押し目" in sig_text) or ("N字" in sig_text):
-            comment += f"【📐中期スイング本命（押し目・再上昇サイン）】出来高{vol_ratio}倍で強い支え線での反発を確認。実配信トレースでは約1か月（20営業日）目線で高い勝率（62〜68%）が確認されている中期スイング向けパターンです。"
+            comment += f"【🔄底打ち確認型（短期反発狙い）】出来高{vol_ratio}倍で売られすぎ水準からの反転を確認。過去5年検証でも高勝率な短期反発パターンですが、10日目付近の二番底に注意し短期利確を意識してください。"
+        elif ("聖杯" in sig_text) or ("一時押し目" in sig_text):
+            comment += f"【🏆強い上昇の一時押し目（厳格クリア）】出来高{vol_ratio}倍を伴い、直近高値から一服した位置で約1か月線（20日線）からの反発を確認。過去5年検証で20日後に安定した優位性があるスイング本命候補です。"
         else:
-            comment += f"【本命シグナル】出来高（{vol_ratio}倍）を伴い、200日線上で良好なエントリー条件を満たしています。"
+            comment += f"【本命シグナル】出来高（{vol_ratio}倍）を伴い、厳格な押し目エントリー条件を満たしています。"
     else:
-        if is_breakout:
-            comment += f"【📌高値更新・押し目待ち（次点）】出来高{vol_ratio}倍で20日高値を更新していますが、実配信トレースでは翌朝の飛び乗り買いは高値掴みになりやすいため、本命枠から外し押し目待ちの参考ログとしています。"
+        if exclude_reasons:
+            reason_str = "・".join(exclude_reasons[:2])
+            comment += f"【参考ログ（本命見送り）】出来高{vol_ratio}倍で動きはあるものの、{reason_str}のため本命からは除外しました。"
+        elif is_breakout:
+            comment += f"【📌高値更新・一服待ち（参考）】出来高{vol_ratio}倍で20日高値を更新していますが、翌朝の飛び乗り買いは高値掴みになりやすいため本命枠から外しています。"
         else:
-            comment += f"【動意確認】出来高は{vol_ratio}倍と資金流入が見られますが、"
+            comment += f"【動意確認（参考）】出来高は{vol_ratio}倍ですが、"
             if candle_data and candle_data.get("is_trap"):
                 trap_msg = "、".join(candle_data.get("trap_reasons", []))
                 comment += f"【⚠️ダマシ警戒】{trap_msg}のため本命から除外されました。"
@@ -172,15 +190,15 @@ def generate_ai_comment(group, vol_ratio, is_yosen, is_above_ma200, rsi, is_brea
             elif not is_above_ma200:
                 comment += "200日線の下にあり、長期トレンドは依然として下落・調整局面です。"
             else:
-                comment += "リスクリワード比やトレンド条件のフィルターにより本命からは外れました。"
+                comment += "過熱感・出来高・損益バランスの厳格フィルターにより本命からは外れました。"
     
     if type(rsi) != str:
-        if rsi >= 75:
-            comment += f" ただし、RSIが{rsi}と短期的な過熱感を示しており、高値掴みには警戒が必要です。"
+        if rsi >= 70:
+            comment += f" ただし、RSIが{rsi}と買われすぎ水準のため高値掴みには警戒が必要です。"
         elif rsi <= 30:
             comment += f" RSIは{rsi}と売られすぎ水準にあり、自律反発に優位性が見込めます。"
-        elif group == "A" and 40 <= rsi <= 70:
-            comment += f" RSIも{rsi}と過熱感はなく、ここから上値余地が十分に狙える理想的な状態です。"
+        elif group == "A" and 35 <= rsi < 65:
+            comment += f" RSIも{rsi}と過熱感はなく、上値余地を狙いやすい水準です。"
 
     if rr_data:
         comment += f" [撤退目安: {rr_data['sl_price']:,}円 (-{rr_data['risk_pct']}%) / 目標株価: {rr_data['tp_price']:,}円 (+{rr_data['reward_pct']}%) / 損益比 1:{rr_data['rr_ratio']}]"
@@ -291,7 +309,12 @@ def process_ticker(code, name, start_str, end_str, is_good_market, expected_date
                 candle_analysis = analyze_candlestick(df)
                 rr_data = calculate_risk_reward(df)
 
-                vol_label = f"🔥 出来高急増 ({round(vol_ratio, 1)}倍)" if vol_ratio >= 1.5 else f"出来高 ({round(vol_ratio, 1)}倍・通常)"
+                if vol_ratio >= 1.5:
+                    vol_label = f"🔥 出来高急増 ({round(vol_ratio, 1)}倍)"
+                elif vol_ratio >= 1.0:
+                    vol_label = f"出来高 ({round(vol_ratio, 1)}倍・平均以上)"
+                else:
+                    vol_label = f"出来高少なめ ({round(vol_ratio, 1)}倍)"
                 signals = [vol_label]
                 if is_breakout:
                     if not candle_analysis.get('is_trap'):
@@ -349,28 +372,59 @@ def process_ticker(code, name, start_str, end_str, is_good_market, expected_date
                 else: vol_comment = ""
                 vol_text = f"{vol_comment}{vol_latest/10000:.1f}万株" if vol_latest < 100000000 else f"{vol_comment}{vol_latest/100000000:.1f}億株"
 
-                # 底打ち条件
-                is_reversal = bool(rsi <= 30 and latest['Close'] < latest['MA25'] * 0.95 and latest['Close'] > latest['Open'])
+                # 直近10日高値（当日除く）からの押し目幅(%)を算出（高値圏の飛び乗りを除外するため）
+                high_10_prev = float(df['High'].iloc[-11:-1].max()) if len(df) >= 11 else float(df['High'].iloc[:-1].max())
+                pullback_from_h10_pct = ((high_10_prev - float(latest['Close'])) / high_10_prev * 100.0) if (pd.notna(high_10_prev) and high_10_prev > 0) else 0.0
+
+                # 底打ち条件（出来高1.5倍以上の反転確認）
+                is_reversal = bool(rsi <= 30 and latest['Close'] < latest['MA25'] * 0.95 and latest['Close'] > latest['Open'] and vol_ratio >= 1.5)
                 if is_reversal:
                     signals.append("🔄 [底打ち確認型] RSI低位・MA25乖離")
                 elif is_pullback:
                     signals.append("🟢 [押し目拾い型] MA支持線反発")
 
-                # A群（本命）判定（2026年全期間実配信トレース準拠）:
-                # ・実戦優位性が高い「押し目拾い型」「底打ち確認型」「聖杯」「N字ロールリバーサル」を本命に採用
-                # ・20日高値更新（旧・上昇加速型）は翌朝飛び乗りでの高値掴みが多いため本命から除外しB群へ降格
+                # A群（本命）判定 v2（2022〜2026年 5年間10,857件の実データ検証に基づく厳格ルール）:
+                # 1. 出来高1.0倍未満（薄商いダマシ）を本命から完全排除
+                # 2. RSI過熱（聖杯65以上・押し目拾い60以上）を本命から排除
+                # 3. 20日高値更新との同時点灯（飛び乗り高値掴み）を本命から排除
+                # 4. 直近10日高値から2%以上しっかり調整した「本物の押し目」のみ本命採用
+                # 5. ゆるいN字単体はPF低迷のため本命から降格しB群参考ログへ
                 is_pure_bull = candle_analysis.get('is_pure_bullish', False)
                 not_trap = not candle_analysis.get('is_trap', True)
                 good_rr = (rr_data is None or rr_data.get('rr_ratio', 0) >= 1.2)
-                
-                is_pullback_a = (is_pullback and is_above_ma200 and is_pure_bull and not_trap and good_rr)
-                is_grail_a = (is_holy_grail and is_above_ma200 and is_pure_bull and not_trap and good_rr)
-                is_n_a = (is_n_pattern and is_above_ma200 and is_pure_bull and not_trap and good_rr)
-                group = "A" if (is_pullback_a or is_grail_a or is_n_a or is_reversal) else "B"
-                
+                has_pullback_room = (pullback_from_h10_pct >= 2.0)
+
+                is_pullback_a = (
+                    is_pullback and vol_ratio >= 1.2 and is_above_ma200
+                    and is_pure_bull and not_trap and good_rr
+                    and (rsi < 60.0) and (not is_breakout) and has_pullback_room
+                )
+                is_grail_a = (
+                    is_holy_grail and vol_ratio >= 1.0 and is_above_ma200
+                    and is_pure_bull and not_trap and good_rr
+                    and (rsi < 65.0) and (not is_breakout) and has_pullback_room
+                )
+                is_reversal_a = (is_reversal and is_pure_bull and not_trap)
+
+                group = "A" if (is_pullback_a or is_grail_a or is_reversal_a) else "B"
+
+                exclude_reasons = []
+                if group == "B":
+                    if vol_ratio < 1.0:
+                        exclude_reasons.append(f"出来高不足({round(vol_ratio, 1)}倍・平均未満)")
+                    if is_breakout:
+                        exclude_reasons.append("20日高値更新済み(飛び乗り警戒)")
+                    if rsi >= 65.0:
+                        exclude_reasons.append(f"過熱感あり(RSI {rsi})")
+                    if (is_pullback or is_holy_grail) and not has_pullback_room and not is_breakout:
+                        exclude_reasons.append("押し目幅が浅い(直近高値付近)")
+                    if is_n_pattern and not (is_pullback or is_holy_grail or is_reversal):
+                        exclude_reasons.append("N字単独は参考枠(厳選対象外)")
+
                 ai_comment = generate_ai_comment(
                     group, round(float(vol_ratio), 1), is_yosen, is_above_ma200, rsi, is_breakout,
-                    rr_data=rr_data, candle_data=candle_analysis, signals=signals
+                    rr_data=rr_data, candle_data=candle_analysis, signals=signals,
+                    exclude_reasons=exclude_reasons
                 )
                 
                 return {"status": "signal", "group": group, "data": {
@@ -378,7 +432,9 @@ def process_ticker(code, name, start_str, end_str, is_good_market, expected_date
                     "price_diff": price_diff, "signals": signals, "history_data": history_data,
                     "position": "200日線上" if is_above_ma200 else "200日線下",
                     "rsi": rsi, "rsi_trend": rsi_trend, "vol_text": vol_text, "ai_comment": ai_comment,
-                    "risk_reward": rr_data, "candlestick": candle_analysis
+                    "risk_reward": rr_data, "candlestick": candle_analysis,
+                    "pullback_from_h10_pct": round(float(pullback_from_h10_pct), 2),
+                    "logic_version": "v2",
                 }}
             return {"status": "ok_no_signal", "code": code}
         except Exception:
@@ -434,33 +490,40 @@ def scan_b_type(target_date_str=None, api_key=""):
     }
     print(f"📊 市場スキャン取得統計: 当日データ正常 {ok_count}/{total_universe} 銘柄（欠損 {len(missing_codes)} 銘柄）")
 
-    # 🚨【新規追加】A群から「一推し銘柄」を1つだけ選定し、大胆予測を取得
+    # 🚨【新規追加】A群から「一推し候補」を1つ選定し、二視点AI審査（強気派 vs 慎重派）を実行
     if scan_a:
-        # 実績信頼度優先（押し目拾い > 底打ち > N字/聖杯）＋出来高倍率順に並び替え
+        # 実績信頼度優先（底打ち > 20日線押し目 > 押し目拾い）＋出来高倍率・過熱感の低さで並び替え
         def _rank_scan_a(item):
             s_txt = " ".join(item.get('signals', []))
             prio = 0
-            if "押し目拾い型" in s_txt:
+            if "底打ち確認型" in s_txt:
                 prio = 3
-            elif "底打ち確認型" in s_txt:
+            elif ("聖杯" in s_txt) or ("一時押し目" in s_txt):
                 prio = 2
-            elif ("N字" in s_txt) or ("聖杯" in s_txt) or ("一時押し目" in s_txt):
+            elif "押し目拾い型" in s_txt:
                 prio = 1
-            return (prio, item.get('vol_ratio', 0))
+            rsi_val = item.get('rsi')
+            rsi_bonus = -float(rsi_val) if isinstance(rsi_val, (int, float)) else -50.0
+            return (prio, item.get('vol_ratio', 0), rsi_bonus)
 
         scan_a = sorted(scan_a, key=_rank_scan_a, reverse=True)
+        top_pick = scan_a[0]
+        top_pick['is_top_pick'] = True
         if api_key:
-            top_pick = scan_a[0]
-            top_pick['is_top_pick'] = True
             lt_df = get_stock_df(top_pick['code'], target_date_str=target_date_str)
             lt_ctx = summarize_long_term_context(lt_df)
             lt_str = f", 52週高安:{lt_ctx['low_1y']:,}-{lt_ctx['high_1y']:,}円, 10年レンジ位置:{lt_ctx['pos_in_10y_range_pct']}%" if lt_ctx else ""
-            tech_data = f"RSI:{top_pick.get('rsi')}, 出来高:{top_pick.get('vol_text')}, シグナル:{','.join(top_pick.get('signals', []))}{lt_str}"
+            pb_str = f", 直近10日高値からの押し目幅:-{top_pick.get('pullback_from_h10_pct', 0)}%"
+            tech_data = f"RSI:{top_pick.get('rsi')}, 出来高:{top_pick.get('vol_text')}({top_pick.get('vol_ratio')}倍){pb_str}, シグナル:{','.join(top_pick.get('signals', []))}{lt_str}"
             bold_comment = get_ai_bold_prediction(
                 top_pick['code'], top_pick['name'], top_pick['price'], tech_data, api_key,
-                rr_data=top_pick.get('risk_reward'), candle_data=top_pick.get('candlestick')
+                rr_data=top_pick.get('risk_reward'), candle_data=top_pick.get('candlestick'),
+                market_text=market_text
             )
             top_pick['bold_prediction'] = bold_comment
+            top_pick['ai_verdict'] = parse_ai_verdict(bold_comment)
+        else:
+            top_pick['ai_verdict'] = "GO" if is_good_market else "WAIT"
 
     return {
         "market_info": {"is_good": is_good_market, "text": market_text, "nikkei_data": nikkei_data},
