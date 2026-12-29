@@ -638,18 +638,42 @@ def generate_files(watch_data, scan_data_dict, prev_report=None, data_date=None,
             const containerId = 'chart-' + prefix + '-' + item.code;
             if(item.history_data && document.getElementById(containerId)) {
                 const container = document.getElementById(containerId);
+                const rr = (item && item.risk_reward && typeof item.risk_reward === 'object') ? item.risk_reward : null;
+                const slVal = (rr && typeof rr.sl_price === 'number' && Number.isFinite(rr.sl_price) && rr.sl_price > 0) ? rr.sl_price : null;
+                const tpVal = (rr && typeof rr.tp_price === 'number' && Number.isFinite(rr.tp_price) && rr.tp_price > 0) ? rr.tp_price : null;
+                const candleData = [];
                 const chart = LightweightCharts.createChart(container, {
                     autoSize: true,
                     layout: { background: { type: 'solid', color: '#1e1e1e' }, textColor: '#d1d4dc', },
                     grid: { vertLines: { color: '#2b2b43' }, horzLines: { color: '#2b2b43' } },
-                    rightPriceScale: { borderColor: '#2b2b43' },
+                    rightPriceScale: { borderColor: '#2b2b43', scaleMargins: { top: 0.14, bottom: 0.22 } },
                     timeScale: { borderColor: '#2b2b43', timeVisible: true },
                     handleScroll: false,
                     handleScale: false
                 });
                 const candleSeries = chart.addCandlestickSeries({
                     upColor: '#FF5252', downColor: '#26a69a', borderVisible: false,
-                    wickUpColor: '#FF5252', wickDownColor: '#26a69a'
+                    wickUpColor: '#FF5252', wickDownColor: '#26a69a',
+                    autoscaleInfoProvider: (original) => {
+                        const res = original();
+                        if (!res || !res.priceRange || candleData.length === 0) return res;
+                        let cMin = Infinity, cMax = -Infinity;
+                        for (let i = 0; i < candleData.length; i++) {
+                            const lo = candleData[i].low;
+                            const hi = candleData[i].high;
+                            if (typeof lo === 'number' && Number.isFinite(lo) && lo < cMin) cMin = lo;
+                            if (typeof hi === 'number' && Number.isFinite(hi) && hi > cMax) cMax = hi;
+                        }
+                        if (!Number.isFinite(cMin) || !Number.isFinite(cMax)) return res;
+                        const cSpan = Math.max(cMax - cMin, cMax * 0.02);
+                        let minVal = res.priceRange.minValue;
+                        let maxVal = res.priceRange.maxValue;
+                        if (slVal !== null && slVal >= cMin - cSpan * 0.9) minVal = Math.min(minVal, slVal);
+                        if (tpVal !== null && tpVal <= cMax + cSpan * 0.9) maxVal = Math.max(maxVal, tpVal);
+                        minVal = Math.max(minVal, cMin - cSpan * 0.9);
+                        maxVal = Math.min(maxVal, cMax + cSpan * 0.9);
+                        return { priceRange: { minValue: minVal, maxValue: maxVal }, margins: res.margins };
+                    }
                 });
                 const ma25Series = chart.addLineSeries({
                     color: '#2962FF', lineWidth: 1, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false,
@@ -676,7 +700,7 @@ def generate_files(watch_data, scan_data_dict, prev_report=None, data_date=None,
 
                 let lastMa25 = null; let lastMa75 = null;
                 let lastMa200 = null;
-                const candleData = []; const volumeData = []; const ma25Data = []; const ma75Data = [];
+                const volumeData = []; const ma25Data = []; const ma75Data = [];
                 const ma200Data = [];
                 let lastTime = "";
 
@@ -693,12 +717,35 @@ def generate_files(watch_data, scan_data_dict, prev_report=None, data_date=None,
 
                 candleSeries.setData(candleData); volumeSeries.setData(volumeData);
                 ma25Series.setData(ma25Data); ma75Series.setData(ma75Data); ma200Series.setData(ma200Data);
+                if (slVal !== null) {
+                    candleSeries.createPriceLine({
+                        price: slVal,
+                        color: '#ff5252',
+                        lineWidth: 2,
+                        lineStyle: LightweightCharts.LineStyle.Dashed,
+                        axisLabelVisible: true,
+                        title: 'SL',
+                    });
+                }
+                if (tpVal !== null) {
+                    candleSeries.createPriceLine({
+                        price: tpVal,
+                        color: '#69f0ae',
+                        lineWidth: 2,
+                        lineStyle: LightweightCharts.LineStyle.Dashed,
+                        axisLabelVisible: true,
+                        title: 'TP',
+                    });
+                }
                 chart.timeScale().fitContent();
-                const legend = document.getElementById('legend-' + item.code);
+                const legend = (container.parentElement && container.parentElement.querySelector('[id^="legend-"]')) || document.getElementById('legend-' + item.code);
                 if(legend) {
+                    legend.style.flexWrap = 'wrap';
+                    const slLegend = slVal !== null ? `<div><span style="color:#ff5252; font-weight:bold;">---</span> SL: ${slVal.toLocaleString()}</div>` : '';
+                    const tpLegend = tpVal !== null ? `<div><span style="color:#69f0ae; font-weight:bold;">---</span> TP: ${tpVal.toLocaleString()}</div>` : '';
                     legend.innerHTML = `<div><span style="color:#2962FF; font-weight:bold;">■</span> MA25: ${lastMa25}</div>
                                         <div><span style="color:#FF5252; font-weight:bold;">■</span> MA75: ${lastMa75}</div>
-                                        <div><span style="color:#FF9800; font-weight:bold;">■</span> MA200: ${lastMa200}</div>`;
+                                        <div><span style="color:#FF9800; font-weight:bold;">■</span> MA200: ${lastMa200}</div>${slLegend}${tpLegend}`;
                 }
             }
         }
