@@ -25,6 +25,7 @@ from simple_analyzer import (
     load_watch_config,
     load_physical_ai_config,
     analyze_stock_group,
+    format_fundamentals_text,
 )
 from cockpit_generator import generate_cockpit_dashboard
 
@@ -654,6 +655,9 @@ def _format_simple_stock_line(item, show_category=False):
         f"・{item['code']} {item['name']}{cat}：{item['price']:,}円（{sign}{diff:,}円 / {item.get('price_diff_pct', 0.0):+.1f}% ｜ {ma_s}）",
         f"  王道サイン：{sig_str}",
     ]
+    fund_str = format_fundamentals_text(item.get("fundamentals"))
+    if fund_str:
+        lines.append(f"  基本4指標：{fund_str}")
     if item.get("ai_comment"):
         lines.append(f"  解説：{item['ai_comment']}")
     news_list = item.get("news") or []

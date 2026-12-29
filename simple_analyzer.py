@@ -374,6 +374,90 @@ def fetch_stock_news(code, name="", limit=3, timeout=8):
     return news
 
 
+def _parse_fundamentals_dict(info, latest_close=None):
+    """
+    yfinance の info 辞書から基本4指標（PER・PBR・ROE・配当利回り）を安全抽出する。
+    配当利回りは yfinance の単位揺らぎ（小数 vs %）を防ぐため dividendRate / 終値 を最優先算出する。
+    """
+    if not isinstance(info, dict):
+        return {"per": None, "pbr": None, "roe": None, "div_yield": None}
+
+    def _num(key):
+        val = info.get(key)
+        if val is None or isinstance(val, bool):
+            return None
+        try:
+            f = float(val)
+            return f if math.isfinite(f) else None
+        except (TypeError, ValueError):
+            return None
+
+    # 1. PER（予想PER優先、なければ実績PER）
+    per_raw = _num("forwardPE")
+    if per_raw is None or not (0.0 < per_raw < 500.0):
+        per_raw = _num("trailingPE")
+    per = round(per_raw, 1) if (per_raw is not None and 0.0 < per_raw < 500.0) else None
+
+    # 2. PBR
+    pbr_raw = _num("priceToBook")
+    pbr = round(pbr_raw, 2) if (pbr_raw is not None and 0.0 < pbr_raw < 100.0) else None
+
+    # 3. ROE（yfinanceは通常小数: 0.115 -> 11.5%）
+    roe_raw = _num("returnOnEquity")
+    roe = None
+    if roe_raw is not None:
+        roe_pct = roe_raw * 100.0 if abs(roe_raw) <= 3.0 else roe_raw
+        if -200.0 < roe_pct < 200.0:
+            roe = round(roe_pct, 1)
+
+    # 4. 配当利回り（年間配当額 / 終値 を最優先し単位ズレを防止）
+    div_yield = None
+    div_rate = _num("dividendRate")
+    ref_price = latest_close if (latest_close is not None and latest_close > 0) else (_num("currentPrice") or _num("regularMarketPrice"))
+    if div_rate is not None and div_rate > 0 and ref_price is not None and ref_price > 0:
+        dy_calc = (div_rate / ref_price) * 100.0
+        if 0.0 < dy_calc <= 20.0:
+            div_yield = round(dy_calc, 2)
+    if div_yield is None:
+        dy_raw = _num("dividendYield")
+        if dy_raw is not None and dy_raw > 0:
+            if dy_raw <= 0.25:
+                div_yield = round(dy_raw * 100.0, 2)
+            elif dy_raw <= 20.0:
+                div_yield = round(dy_raw, 2)
+
+    return {"per": per, "pbr": pbr, "roe": roe, "div_yield": div_yield}
+
+
+def fetch_basic_fundamentals(code, latest_close=None):
+    """yfinance から日本株の基本4指標（PER・PBR・ROE・配当利回り）を無料取得する。"""
+    clean = str(code).replace("^", "").replace(".T", "").strip()
+    if not clean:
+        return {"per": None, "pbr": None, "roe": None, "div_yield": None}
+    try:
+        import yfinance as yf
+        info = yf.Ticker(f"{clean}.T").info
+        return _parse_fundamentals_dict(info, latest_close=latest_close)
+    except Exception:
+        return {"per": None, "pbr": None, "roe": None, "div_yield": None}
+
+
+def format_fundamentals_text(fund):
+    """基本4指標辞書を1行の読みやすいテキストへ整形する（全欠損時は空文字）。"""
+    if not isinstance(fund, dict):
+        return ""
+    parts = []
+    if fund.get("per") is not None:
+        parts.append(f"PER {fund['per']:.1f}倍")
+    if fund.get("pbr") is not None:
+        parts.append(f"PBR {fund['pbr']:.2f}倍")
+    if fund.get("roe") is not None:
+        parts.append(f"ROE {fund['roe']:.1f}%")
+    if fund.get("div_yield") is not None:
+        parts.append(f"配当 {fund['div_yield']:.2f}%")
+    return " ／ ".join(parts)
+
+
 def build_simple_stock_comment(item, api_key=""):
     """王道4サイン＋企業ニュース＋（フィジカルAI立ち位置）から平易な日本語解説を生成する。"""
     pos = item.get("position", "")
@@ -396,9 +480,12 @@ def build_simple_stock_comment(item, api_key=""):
 
     news_txt = "\n".join(f"・{n['title']}" for n in (item.get("news") or [])[:3]) or "・特になし"
     theme_line = f"フィジカルAI文脈: {item.get('category', '')} — {thesis}" if thesis else ""
+    fund_str = format_fundamentals_text(item.get("fundamentals"))
+    fund_line = f"基本4指標: {fund_str}" if fund_str else ""
     prompt = f"""
 銘柄: {item['code']} {item['name']} / 現在値: {item['price']:,}円 (前日比 {item['price_diff']:+,}円 / {item['price_diff_pct']:+.2f}%)
 王道チャート状況: {pos}（{ma_txt}）、中期25×75={mid_t}、長期50×200={long_t}、点灯サイン={sig_txt}
+{fund_line}
 {theme_line}
 最新ニュース:
 {news_txt}
@@ -478,6 +565,11 @@ def analyze_stock_group(
             continue
 
         news = fetch_stock_news(code, name=name, limit=3) if fetch_online else []
+        fundamentals = (
+            fetch_basic_fundamentals(code, latest_close=metrics.get("price"))
+            if fetch_online
+            else {"per": None, "pbr": None, "roe": None, "div_yield": None}
+        )
         item = {
             "code": code,
             "name": name,
@@ -485,6 +577,7 @@ def analyze_stock_group(
             "thesis": thesis,
             "error": False,
             "news": news,
+            "fundamentals": fundamentals,
             **metrics,
         }
         item["ai_comment"] = build_simple_stock_comment(item, api_key=api_key)

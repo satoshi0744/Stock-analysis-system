@@ -131,6 +131,19 @@ def _render_stock_card(item, prefix, is_physical_ai=False):
     ai_comment = _esc(item.get("ai_comment", ""))
     comment_html = f'<div class="stock-comment">{ai_comment}</div>' if ai_comment else ""
 
+    # 基本4指標（PER・PBR・ROE・配当利回り：1つ以上取得できた場合のみ静かに1行表示）
+    fund = item.get("fundamentals") if isinstance(item.get("fundamentals"), dict) else {}
+    fund_items = []
+    if fund.get("per") is not None:
+        fund_items.append(f'<span><span class="f-lbl">PER</span> <strong>{float(fund["per"]):.1f}倍</strong></span>')
+    if fund.get("pbr") is not None:
+        fund_items.append(f'<span><span class="f-lbl">PBR</span> <strong>{float(fund["pbr"]):.2f}倍</strong></span>')
+    if fund.get("roe") is not None:
+        fund_items.append(f'<span><span class="f-lbl">ROE</span> <strong>{float(fund["roe"]):.1f}%</strong></span>')
+    if fund.get("div_yield") is not None:
+        fund_items.append(f'<span><span class="f-lbl">配当</span> <strong style="color:#7ee787;">{float(fund["div_yield"]):.2f}%</strong></span>')
+    fund_html = f'<div class="fund-row">📊 {"".join(fund_items)}</div>' if fund_items else ""
+
     chart_id = f"chart-{prefix}-{code}"
     legend_id = f"legend-{prefix}-{code}"
 
@@ -152,6 +165,7 @@ def _render_stock_card(item, prefix, is_physical_ai=False):
             {''.join(sig_badges)}
             {f'<span class="badge b-muted">{_esc(ret_20_txt)}</span>' if ret_20_txt else ''}
         </div>
+        {fund_html}
         {comment_html}
         <div class="chart-wrap">
             <div id="{legend_id}" class="chart-legend"></div>
@@ -460,6 +474,12 @@ def generate_cockpit_dashboard(
         .b-dc {{ background: rgba(248,81,73,0.2); color: #ff9e9e; border: 1px solid #f85149; }}
         .b-theme {{ background: rgba(88,166,255,0.16); color: #79c0ff; border: 1px solid #388bfd; margin-left: 6px; }}
         .b-muted {{ background: rgba(139,148,158,0.14); color: #c9d1d9; border: 1px solid #30363d; }}
+        .fund-row {{
+            display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+            margin: 6px 0 8px 0; padding: 6px 10px; background: #0d1117;
+            border: 1px solid #262c36; border-radius: 6px; font-size: 0.8rem; color: #e6edf3;
+        }}
+        .f-lbl {{ color: var(--muted); font-size: 0.74rem; margin-right: 2px; }}
         .stock-comment {{
             background: #0d1117; border-left: 3px solid #8957e5; border-radius: 4px;
             padding: 8px 10px; font-size: 0.85rem; color: #d0d7de; margin: 8px 0;
