@@ -173,8 +173,12 @@ def _render_stock_card(item, prefix, is_physical_ai=False):
         </div>
         {news_html}
         <div class="card-links">
-            <a href="https://finance.yahoo.co.jp/quote/{code}.T" target="_blank" rel="noopener noreferrer">📊 Yahoo株価</a>
-            <a href="https://finance.yahoo.co.jp/quote/{code}.T/news" target="_blank" rel="noopener noreferrer">📰 ニュース一覧</a>
+            <a href="https://finance.yahoo.co.jp/quote/{code}.T" target="_blank" rel="noopener noreferrer">📊 Yahoo</a>
+            <a href="https://kabutan.jp/stock/?code={code}" target="_blank" rel="noopener noreferrer">🔎 株探</a>
+            <a href="https://jp.tradingview.com/chart/?symbol=TSE:{code}" target="_blank" rel="noopener noreferrer">📈 TV</a>
+            <a href="https://www.buffett-code.com/company/{code}/" target="_blank" rel="noopener noreferrer">📑 バフェット</a>
+            <a href="https://irbank.net/{code}" target="_blank" rel="noopener noreferrer">🏢 IR BANK</a>
+            <a href="https://karauri.net/{code}/" target="_blank" rel="noopener noreferrer">📉 空売り</a>
         </div>
     </div>
     """
@@ -496,8 +500,12 @@ def generate_cockpit_dashboard(
         .news-list a {{ color: #9ecbff; text-decoration: none; }}
         .news-list a:hover {{ text-decoration: underline; }}
         .pub-tag {{ font-size: 0.72rem; color: #6e7681; margin-left: 4px; }}
-        .card-links {{ margin-top: 8px; display: flex; gap: 12px; font-size: 0.8rem; }}
-        .card-links a {{ color: #79c0ff; text-decoration: none; }}
+        .card-links {{ margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; font-size: 0.76rem; }}
+        .card-links a {{
+            color: #9ecbff; text-decoration: none; background: #0d1117;
+            border: 1px solid #30363d; border-radius: 5px; padding: 4px 8px; font-weight: 600;
+        }}
+        .card-links a:hover {{ background: #21262d; color: #fff; border-color: #58a6ff; }}
         .footer-note {{
             margin-top: 28px; padding: 14px; background: var(--panel); border: 1px solid var(--border);
             border-radius: 8px; font-size: 0.82rem; color: var(--muted);

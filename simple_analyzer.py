@@ -16,6 +16,8 @@ import csv
 import json
 import math
 import os
+import re
+import time
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -374,72 +376,74 @@ def fetch_stock_news(code, name="", limit=3, timeout=8):
     return news
 
 
-def _parse_fundamentals_dict(info, latest_close=None):
+def parse_yahoo_jp_fundamentals_html(html_text):
     """
-    yfinance の info 辞書から基本4指標（PER・PBR・ROE・配当利回り）を安全抽出する。
-    配当利回りは yfinance の単位揺らぎ（小数 vs %）を防ぐため dividendRate / 終値 を最優先算出する。
+    Yahoo!ファイナンス（日本）個別銘柄ページのHTML（Next.js RSCペイロード）から
+    日本基準・株式分割反映済みの基本4指標（予想PER・実績PBR・実績ROE・予想配当利回り）を抽出する。
+    未定("---"等)・非数値・範囲外は安全に None を返す（Fail-Closed）。
     """
-    if not isinstance(info, dict):
-        return {"per": None, "pbr": None, "roe": None, "div_yield": None}
+    empty = {"per": None, "pbr": None, "roe": None, "div_yield": None, "source": "Yahoo!ファイナンス(日本)"}
+    if not html_text:
+        return empty
 
-    def _num(key):
-        val = info.get(key)
-        if val is None or isinstance(val, bool):
-            return None
-        try:
-            f = float(val)
-            return f if math.isfinite(f) else None
-        except (TypeError, ValueError):
-            return None
+    def _extract(key, lo, hi, digits):
+        # Next.js RSC エスケープ形式（\"per\":{...\"value\":\"14.88\"...}）と通常JSON形式の双方に対応
+        for pat in (
+            rf'\\"{key}\\":\{{[^}}]*?\\"value\\":\\"([^\\"]+)\\"',
+            rf'"{key}"\s*:\s*\{{[^}}]*?"value"\s*:\s*"([^"]+)"',
+        ):
+            m = re.search(pat, html_text)
+            if m:
+                raw = m.group(1).replace(",", "").strip()
+                if not raw or raw in ("---", "--", "-", "N/A"):
+                    return None
+                try:
+                    val = float(raw)
+                except ValueError:
+                    return None
+                if math.isfinite(val) and lo < val < hi:
+                    return round(val, digits)
+        return None
 
-    # 1. PER（予想PER優先、なければ実績PER）
-    per_raw = _num("forwardPE")
-    if per_raw is None or not (0.0 < per_raw < 500.0):
-        per_raw = _num("trailingPE")
-    per = round(per_raw, 1) if (per_raw is not None and 0.0 < per_raw < 500.0) else None
-
-    # 2. PBR
-    pbr_raw = _num("priceToBook")
-    pbr = round(pbr_raw, 2) if (pbr_raw is not None and 0.0 < pbr_raw < 100.0) else None
-
-    # 3. ROE（yfinanceは通常小数: 0.115 -> 11.5%）
-    roe_raw = _num("returnOnEquity")
-    roe = None
-    if roe_raw is not None:
-        roe_pct = roe_raw * 100.0 if abs(roe_raw) <= 3.0 else roe_raw
-        if -200.0 < roe_pct < 200.0:
-            roe = round(roe_pct, 1)
-
-    # 4. 配当利回り（年間配当額 / 終値 を最優先し単位ズレを防止）
-    div_yield = None
-    div_rate = _num("dividendRate")
-    ref_price = latest_close if (latest_close is not None and latest_close > 0) else (_num("currentPrice") or _num("regularMarketPrice"))
-    if div_rate is not None and div_rate > 0 and ref_price is not None and ref_price > 0:
-        dy_calc = (div_rate / ref_price) * 100.0
-        if 0.0 < dy_calc <= 20.0:
-            div_yield = round(dy_calc, 2)
-    if div_yield is None:
-        dy_raw = _num("dividendYield")
-        if dy_raw is not None and dy_raw > 0:
-            if dy_raw <= 0.25:
-                div_yield = round(dy_raw * 100.0, 2)
-            elif dy_raw <= 20.0:
-                div_yield = round(dy_raw, 2)
-
-    return {"per": per, "pbr": pbr, "roe": roe, "div_yield": div_yield}
+    return {
+        "per": _extract("per", 0.0, 500.0, 1),
+        "pbr": _extract("pbr", 0.0, 100.0, 2),
+        "roe": _extract("roe", -200.0, 200.0, 1),
+        "div_yield": _extract("shareDividendYield", 0.0, 20.0, 2),
+        "source": "Yahoo!ファイナンス(日本)",
+    }
 
 
-def fetch_basic_fundamentals(code, latest_close=None):
-    """yfinance から日本株の基本4指標（PER・PBR・ROE・配当利回り）を無料取得する。"""
+def fetch_basic_fundamentals(code, latest_close=None, timeout=12):
+    """
+    Yahoo!ファイナンス（日本）から日本株の基本4指標（予想PER・実績PBR・実績ROE・予想配当利回り）を取得する。
+    株式分割ズレのある米国 yfinance へはフォールバックせず、取得不可時は安全に None を返す。
+    """
+    empty = {"per": None, "pbr": None, "roe": None, "div_yield": None, "source": "Yahoo!ファイナンス(日本)"}
     clean = str(code).replace("^", "").replace(".T", "").strip()
     if not clean:
-        return {"per": None, "pbr": None, "roe": None, "div_yield": None}
-    try:
-        import yfinance as yf
-        info = yf.Ticker(f"{clean}.T").info
-        return _parse_fundamentals_dict(info, latest_close=latest_close)
-    except Exception:
-        return {"per": None, "pbr": None, "roe": None, "div_yield": None}
+        return empty
+
+    url = f"https://finance.yahoo.co.jp/quote/{clean}.T"
+    for attempt in range(2):
+        try:
+            time.sleep(0.4)
+            req = urllib.request.Request(
+                url,
+                headers={
+                    "User-Agent": USER_AGENT,
+                    "Accept-Language": "ja,en-US;q=0.9,en;q=0.8",
+                },
+            )
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                html_text = resp.read().decode("utf-8", errors="ignore")
+            parsed = parse_yahoo_jp_fundamentals_html(html_text)
+            if any(parsed.get(k) is not None for k in ("per", "pbr", "roe", "div_yield")):
+                return parsed
+        except Exception:
+            if attempt == 0:
+                time.sleep(1.0)
+    return empty
 
 
 def format_fundamentals_text(fund):
