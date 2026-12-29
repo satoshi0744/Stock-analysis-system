@@ -273,7 +273,20 @@ def _extract_watch_outlook(ai_comment, max_chars=180):
     return _truncate_sentence(joined, max_chars=max_chars)
 
 
-def _extract_bold_prediction(item):
+def _is_caution_risk_gate(scan_results):
+    """日経平均200日線割れの地合い警戒リスクゲート（観察専用モード）かを決定論的に判定する。"""
+    market_info = (scan_results or {}).get("market_info") or {}
+    if market_info.get("risk_gate_mode") == "CAUTION_OBSERVE_ONLY":
+        return True
+    if market_info.get("is_above_ma200") is False:
+        return True
+    nk = market_info.get("nikkei_data") or {}
+    if isinstance(nk, dict) and nk.get("is_above_ma200") is False:
+        return True
+    return "200日線下" in str(market_info.get("text", ""))
+
+
+def _extract_bold_prediction(item, is_caution=False):
     """一推し候補の二視点AI審査（強気派 vs 慎重派）をメール向けに読みやすく整形する。"""
     raw = item.get("bold_prediction") or item.get("ai_comment") or ""
     plain = _strip_html(raw)
@@ -285,24 +298,33 @@ def _extract_bold_prediction(item):
             continue
         ln = ln.replace("聖杯・20日線押し目", "約1か月線での押し目反発")
         ln = ln.replace("N字ロールリバーサル", "前の高値が支えに転換するN字上昇")
-        if "【最終判定：" in ln:
+        if is_caution and re.search(r"最終判定\s*[:：].*(?:🟢|買い)", ln):
+            ln = "【最終判定：🟡 様子見・観察専用（地合い警戒ゲートにより自動引き下げ）】"
+        if "【最終判定：" in ln or "リスクゲート自動制御：" in ln:
             out_lines.append(ln)
             continue
         if not ln.startswith("・"):
             ln = f"・{ln}"
         out_lines.append(ln)
-    return "\n".join(out_lines[:6])
+    return "\n".join(out_lines[:7])
 
 
 def build_email_subject(scan_results, target_latest_date):
-    """件名を見ただけで『買い検討／様子見／見送り』が3秒で分かる件名を生成する。"""
+    """件名を見ただけで『買い検討／様子見／見送り／地合い警戒』が3秒で分かる件名を生成する。"""
     scan_a = (scan_results or {}).get("scan_a") or []
+    is_caution = _is_caution_risk_gate(scan_results)
     short_date = target_latest_date[5:].replace("-", "/") if len(target_latest_date) >= 10 else target_latest_date
     if not scan_a:
+        if is_caution:
+            return f"【⚠️地合い警戒・⏸️本日は見送り】投資戦略レポート [{short_date} 終値]"
         return f"【⏸️本日は見送り】投資戦略レポート [{short_date} 終値]"
     top = scan_a[0]
     verdict = top.get("ai_verdict") or ""
     more_txt = f" 他{len(scan_a)-1}件" if len(scan_a) > 1 else ""
+    if is_caution:
+        if verdict == "SKIP":
+            return f"【⚠️地合い警戒・🔴AI見送り】投資戦略レポート [{short_date} 終値]"
+        return f"【⚠️地合い警戒・観察専用】{top['code']} {top['name']}{more_txt}｜投資レポート [{short_date}]"
     if verdict == "SKIP":
         return f"【🔴AI見送り判定】投資戦略レポート [{short_date} 終値]"
     if verdict == "GO":
@@ -376,6 +398,7 @@ def build_email_body(watch_results, scan_results, target_latest_date, unprocesse
         lines.append(f"（※未反映だった過去営業日 {', '.join(unprocessed_dates[:-1])} のデータも蓄積・保存完了しました）\n")
 
     # 1. 冒頭3秒サマリー（今日の結論・相場・過去通信簿）
+    is_caution = _is_caution_risk_gate(scan_results)
     nk = market_info.get("nikkei_data") or {}
     nk_short = ""
     if nk.get("close"):
@@ -385,12 +408,20 @@ def build_email_body(watch_results, scan_results, target_latest_date, unprocesse
     m_text = market_info.get("text", "")
 
     if not scan_a:
-        action_summary = "⏸️ 本日は買い見送り（厳格な押し目条件を満たす銘柄なし）"
+        if is_caution:
+            action_summary = "⏸️ 本日は買い見送り（⚠️日経200日線割れ警戒局面・厳格押し目条件クリアなし）"
+        else:
+            action_summary = "⏸️ 本日は買い見送り（厳格な押し目条件を満たす銘柄なし）"
     else:
         top = scan_a[0]
         verdict = top.get("ai_verdict", "WAIT")
         more_s = f" ／ 他 {len(scan_a)-1}件" if len(scan_a) > 1 else ""
-        if verdict == "GO":
+        if is_caution:
+            if verdict == "SKIP":
+                action_summary = f"🔴 AI慎重審査により見送り推奨（⚠️日経200日線割れ警戒局面／候補：{top['code']} {top['name']}）"
+            else:
+                action_summary = f"⚠️ 地合い警戒：新規買い控え・観察専用（候補：{top['code']} {top['name']}{more_s}）"
+        elif verdict == "GO":
             action_summary = f"🟢 買い検討候補あり（最有力：{top['code']} {top['name']}{more_s}）"
         elif verdict == "SKIP":
             action_summary = f"🔴 AI慎重審査により見送り推奨（テクニカル候補：{top['code']} {top['name']}）"
@@ -404,6 +435,9 @@ def build_email_body(watch_results, scan_results, target_latest_date, unprocesse
 
     # 2. 今日の一推し候補 ＆ 二視点AI審査（強気派 vs 慎重派）
     if scan_a:
+        if is_caution:
+            lines.append("【⚠️ 地合い警戒：新規買い控え・観察専用モード（Plain-code Risk Gate）】")
+            lines.append("日経平均が200日線を下回っているため、本日のA群候補（全銘柄）はコード側で「観察専用（GO禁止・WAIT上限）」へ自動制御しています。新規買いは控え、地合い回復の確認を優先してください。\n")
         top = scan_a[0]
         vol_r = top.get("vol_ratio", 1.0)
         vol_desc = f"出来高急増 {vol_r}倍" if vol_r >= 1.5 else f"出来高 {vol_r}倍（平均以上）"
@@ -420,14 +454,19 @@ def build_email_body(watch_results, scan_results, target_latest_date, unprocesse
         lines.append(f"・目安期間：{horizon}")
         if rr_line:
             lines.append(f"・価格目安：{rr_line}")
-        pred_text = _extract_bold_prediction(top)
+        if top.get("ai_verdict_capped"):
+            lines.append("・リスクゲート：地合い警戒のためAI強気判定（GO）を「様子見（WAIT）」へ自動キャップ済み")
+        pred_text = _extract_bold_prediction(top, is_caution=is_caution)
         if pred_text:
             lines.append("\n■ AI二視点審査（強気派 vs 慎重派）")
             lines.append(pred_text)
         lines.append("━━━━━━━━━━━━━━━━━━━━\n")
 
         if len(scan_a) > 1:
-            lines.append(f"【🎯 その他の本命候補（{len(scan_a) - 1}銘柄）】")
+            if is_caution:
+                lines.append(f"【🎯 その他の観察専用候補（{len(scan_a) - 1}銘柄・地合い警戒中）】")
+            else:
+                lines.append(f"【🎯 その他の本命候補（{len(scan_a) - 1}銘柄）】")
             for item in scan_a[1:4]:
                 p_sigs = [s for s in (_translate_signal_plain(x) for x in item.get("signals", [])) if s and "長期上昇トレンド" not in s]
                 s_join = " / ".join(p_sigs) if p_sigs else "厳格条件クリア"

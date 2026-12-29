@@ -50,7 +50,33 @@ def generate_files(watch_data, scan_data_dict, prev_report=None, data_date=None,
     market_info = scan_data_dict.get("market_info", {"text": "判定不能", "is_good": False, "nikkei_data": {}})
     nikkei = market_info.get("nikkei_data", {})
     scan_a = scan_data_dict.get("scan_a", [])
-    scan_b = scan_data_dict.get("scan_b", [])
+    scan_b = scan_data_dict.get("scan_b", [])
+    is_caution_gate = (
+        market_info.get("risk_gate_mode") == "CAUTION_OBSERVE_ONLY"
+        or (market_info.get("is_above_ma200") is False)
+        or (isinstance(nikkei, dict) and nikkei.get("is_above_ma200") is False)
+        or ("200日線下" in str(market_info.get("text", "")))
+    )
+    caution_gate_html = ""
+    if is_caution_gate:
+        caution_detail = (
+            "日経平均が200日線を下回っているため、本日の条件達成銘柄（A群全体）はコード側で「新規買い控え・観察専用（AI判定上限＝様子見）」へ自動制御しています。"
+            if scan_a
+            else "日経平均が200日線を下回る警戒局面です（本日の条件達成銘柄なし・新規買い控え推奨）。"
+        )
+        caution_gate_html = f"""
+        <div class="card" style="border: 2px solid #ff5252; background: linear-gradient(145deg, #2d1212, #1a1212); margin-top: 12px; margin-bottom: 18px;">
+            <div style="font-weight:bold; color:#ff8a80; font-size:1.05rem; margin-bottom:6px;">⚠️ 地合い警戒：新規買い控え・観察専用モード（Plain-code Risk Gate）</div>
+            <div style="font-size:0.9rem; color:#ffcdd2; line-height:1.6;">
+                {caution_detail}
+            </div>
+        </div>
+        """
+    scan_a_heading = (
+        '<h2 style="color: #ff8a80; border-left: 4px solid #ff5252; margin-top: 5px;">⚠️ 本日の条件達成銘柄（地合い警戒・観察専用）</h2>'
+        if is_caution_gate
+        else '<h2 style="color: #ffab00; border-left: 4px solid #ffab00; margin-top: 5px;">👑 本日の条件達成銘柄</h2>'
+    )
 
     nikkei_html = ""
     if nikkei:
@@ -244,9 +270,10 @@ def generate_files(watch_data, scan_data_dict, prev_report=None, data_date=None,
     </div>
 
     {reflection_html}
+    {caution_gate_html}
     {top_pick_html}
 
-    <h2 style="color: #ffab00; border-left: 4px solid #ffab00; margin-top: 5px;">👑 本日の条件達成銘柄</h2>
+    {scan_a_heading}
 """
     if not scan_a:
         html += '<div class="card"><div class="error-text">本日の鉄板条件クリア銘柄なし（休むも相場です）</div></div>'

@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 import concurrent.futures
 import time
 import json
+import re
 
 # 🚨 新規追加インポート
 import urllib.parse
@@ -98,10 +99,23 @@ def fetch_macro_data():
             pass
     return macro_info
 
+_VERDICT_HEADING_RE = re.compile(r"【?\s*最終判定\s*[:：][^<\r\n]*")
+_GO_HEADING_RE = re.compile(r"【?\s*最終判定\s*[:：][^<\r\n]*(?:🟢|買い)[^<\r\n]*】?")
+
+
 def parse_ai_verdict(ai_text):
-    """二視点AI審査の本文から最終判定（GO / WAIT / SKIP）を抽出する。"""
+    """二視点AI審査の本文から最終判定（GO / WAIT / SKIP）を抽出する（見出し行最優先）。"""
     if not ai_text:
         return "WAIT"
+    m = _VERDICT_HEADING_RE.search(ai_text)
+    if m:
+        heading = m.group(0)
+        if "見送り" in heading or "🔴" in heading:
+            return "SKIP"
+        if "様子見" in heading or "🟡" in heading:
+            return "WAIT"
+        if "買い" in heading or "🟢" in heading:
+            return "GO"
     if "見送り推奨" in ai_text or "🔴" in ai_text:
         return "SKIP"
     if "様子見" in ai_text or "🟡" in ai_text:
@@ -243,7 +257,9 @@ def check_market_trend(start_str, end_str, expected_date=None):
             "high": int(latest['High']),
             "low": int(latest['Low']),
             "close": int(latest['Close']),
-            "diff": int(latest['Close'] - prev['Close'])
+            "diff": int(latest['Close'] - prev['Close']),
+            "is_above_ma200": is_above_ma200,
+            "ma200": int(round(float(latest['MA200']))),
         }
         return is_good, text, nikkei_data
     except Exception:
@@ -443,11 +459,61 @@ def process_ticker(code, name, start_str, end_str, is_good_market, expected_date
             else:
                 return {"status": "missing_data", "code": code, "name": name}
 
+def apply_risk_gate(market_text, nikkei_data, scan_a):
+    """
+    Phase 3 柱④ 案A（Plain-code Risk Gate：地合い警戒時の決定論的ソフト制御）。
+    日経平均200日線割れ時は以下を Pure Python コード側で物理強制する:
+      1. risk_gate_mode = "CAUTION_OBSERVE_ONLY" を設定し、A群全銘柄（scan_a[1:]含む）へ付与
+      2. scan_a[0]（一推し）の ai_verdict 上限を強制的に "WAIT" へキャップ（"GO" 禁止、"SKIP" は維持）
+      3. AI本文が "GO" 表現のまま矛盾しないよう、先頭に決定論的注記バナーを挿入
+    """
+    nk = nikkei_data if isinstance(nikkei_data, dict) else {}
+    is_nk_below_200 = (nk.get("is_above_ma200") is False) or ("200日線下" in str(market_text or ""))
+    risk_gate_mode = "CAUTION_OBSERVE_ONLY" if is_nk_below_200 else "NORMAL"
+
+    for item in (scan_a or []):
+        if isinstance(item, dict):
+            item["risk_gate_mode"] = risk_gate_mode
+
+    if scan_a and isinstance(scan_a[0], dict):
+        top_pick = scan_a[0]
+        raw_verdict = top_pick.get("ai_verdict") or "WAIT"
+        top_pick["raw_ai_verdict"] = raw_verdict
+        if risk_gate_mode == "CAUTION_OBSERVE_ONLY":
+            bp = top_pick.get("bold_prediction") or ""
+            bp_replaced, n_sub = _GO_HEADING_RE.subn(
+                "【最終判定：🟡 様子見・観察専用（地合い警戒ゲートにより自動引き下げ）】",
+                bp,
+            )
+            bp_was_capped = n_sub > 0
+            needs_cap = (raw_verdict == "GO") or bp_was_capped
+            if needs_cap:
+                if raw_verdict != "SKIP":
+                    top_pick["ai_verdict"] = "WAIT"
+                top_pick["ai_verdict_capped"] = True
+                cap_notice = (
+                    "<div style='background:rgba(244,67,54,0.18);border:1px solid #ff5252;color:#ffcdd2;"
+                    "padding:8px 10px;border-radius:4px;margin-bottom:10px;font-weight:bold;'>"
+                    "🛡️ リスクゲート自動制御：日経平均200日線割れ（警戒局面）のため、AI強気判定を「🟡 様子見・観察専用」へ自動引き下げしました。"
+                    "</div>"
+                )
+                if bp_replaced:
+                    if "リスクゲート自動制御：" not in bp_replaced:
+                        bp_replaced = cap_notice + bp_replaced
+                    top_pick["bold_prediction"] = bp_replaced
+            else:
+                top_pick["ai_verdict_capped"] = False
+        else:
+            top_pick["ai_verdict_capped"] = False
+
+    return risk_gate_mode
+
+
 # 🚨【修正】api_key を受け取るように変更
 def scan_b_type(target_date_str=None, api_key=""):
     universe = SCAN_UNIVERSE if SCAN_UNIVERSE else load_watchlist()
     if not universe:
-        return {"market_info": {"is_good": False, "text": "銘柄リスト読込エラー", "nikkei_data": {}}, "scan_a": [], "scan_b": []}
+        return {"market_info": {"is_good": False, "text": "銘柄リスト読込エラー", "nikkei_data": {}, "risk_gate_mode": "NORMAL"}, "scan_a": [], "scan_b": []}
     
     if target_date_str:
         target_date = datetime.strptime(target_date_str, '%Y-%m-%d').replace(tzinfo=JST)
@@ -525,8 +591,16 @@ def scan_b_type(target_date_str=None, api_key=""):
         else:
             top_pick['ai_verdict'] = "GO" if is_good_market else "WAIT"
 
+    risk_gate_mode = apply_risk_gate(market_text, nikkei_data, scan_a)
+
     return {
-        "market_info": {"is_good": is_good_market, "text": market_text, "nikkei_data": nikkei_data},
+        "market_info": {
+            "is_good": is_good_market,
+            "text": market_text,
+            "nikkei_data": nikkei_data,
+            "risk_gate_mode": risk_gate_mode,
+            "is_above_ma200": nikkei_data.get("is_above_ma200") if isinstance(nikkei_data, dict) else None,
+        },
         "scan_a": scan_a,
         "scan_b": scan_b,
         "scan_stats": scan_stats,
