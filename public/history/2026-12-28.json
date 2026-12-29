@@ -1,6 +1,6 @@
 {
   "mode": "cockpit_v4",
-  "updated_at": "2026/12/29 13:33",
+  "updated_at": "2026/12/29 14:00",
   "date": "2026-12-29",
   "data_date": "2026-12-28",
   "market_pulse": {
@@ -82,14 +82,14 @@
         "name": "ドル円",
         "unit": "円",
         "ok": true,
-        "price": 162.65,
-        "diff": 0.74,
-        "diff_pct": 0.46,
+        "price": 162.63,
+        "diff": 0.72,
+        "diff_pct": 0.44,
         "ma200": 159.35,
         "is_above_ma200": true,
-        "ma200_diff_pct": 2.07,
-        "ret_5d": 0.59,
-        "ret_20d": 1.94,
+        "ma200_diff_pct": 2.06,
+        "ret_5d": 0.58,
+        "ret_20d": 1.92,
         "movement_note": "200日線上・1か月横ばい(+1.9%)",
         "headline": ""
       },
@@ -108,7 +108,7 @@
         "ret_5d": 0.45,
         "ret_20d": -5.59,
         "movement_note": "200日線下・1か月調整(-5.6%)",
-        "headline": "NVIDIA株が安い、米時間外取引で AI半導体の輸出規制強化法案可決 - 日本経済新聞"
+        "headline": ""
       },
       "tsla": {
         "key": "tsla",
@@ -125,7 +125,7 @@
         "ret_5d": -1.91,
         "ret_20d": -3.54,
         "movement_note": "200日線上・1か月横ばい(-3.5%)",
-        "headline": "テスラは再び上昇相場を巻き起こせるか？ RobotaxiとOptimusの商業化が決算の焦点に - Moomoo"
+        "headline": ""
       }
     },
     "sector_rotation": {
@@ -219,6 +219,10 @@
     },
     "macro_news": [
       {
+        "title": "連合会長 賃金水準は世界に見劣り",
+        "link": "https://news.yahoo.co.jp/pickup/6608031?source=rss"
+      },
+      {
         "title": "食品値上げ 来年1-4月に4919品目",
         "link": "https://news.yahoo.co.jp/pickup/6608022?source=rss"
       },
@@ -233,13 +237,9 @@
       {
         "title": "コミケに長蛇の列 45万人来場想定",
         "link": "https://news.yahoo.co.jp/pickup/6607999?source=rss"
-      },
-      {
-        "title": "宇宙での建築事業始動 竹中工務店",
-        "link": "https://news.yahoo.co.jp/pickup/6607968?source=rss"
       }
     ],
-    "outlook_text": "・【いまの相場温度】日米の温度差と日経200日線から見た現在地は、日経平均が節目の200日線を下回り警戒感が必要な一方、日米ともに市場の熱気は中立水準で落ち着いた状態にあります。\n・【資金の流れ】4分野セクターローテーションから読み取れる資金シフトは、半導体などハイテク株が調整する中で、機械やディフェンシブ関連などの堅実な分野へ物色の矛先が向かっています。\n・【フィジカルAI潮流】NVDA/TSLAや最新発信から見える追い風・注意点は、米国株が足元で調整色を強めるも、製造業やロボットへのAI活用など中長期の技術革新への期待は着実に高まっています。\n・【今後の見通し・構え方】今後1〜4週間で意識すべきポイント（無理な買い控え含む）は、無理な積極買いを控えつつ、ドル円の動向や値上げ続く内需・景気敏感株の底堅さを見極める慎重な姿勢が賢明です。"
+    "outlook_text": "・【いまの相場温度】日本株温度計は46/100（中立）、米国CNNは52/100（中立）。日経平均は59,947円（前日比-298円／⚠️ 警戒（200日線割れ））です。\n・【資金の流れ】直近1か月は ⚙️機械・ロボット・景気敏感(+13.0%) が資金流入トップ、🚀ハイテク・半導体・AI(-2.5%) が相対的に一服傾向。\n・【フィジカルAI潮流】米国先行指標はNVIDIA 141.85ドル(+0.0%・200日線下・1か月調整(-5.6%)) ／ Tesla 385.83ドル(-1.9%・200日線上・1か月横ばい(-3.5%))。\n・【今後の見通し・構え方】日米の温度差と200日線の大局を踏まえ、無理な飛び乗りを避けて押し目や底打ち確認（ダブルボトム等）を重視してください。"
   },
   "trusted_feed": {
     "curators": [
@@ -247,79 +247,22 @@
         "id": "nakajima_satoshi",
         "name": "中島聡（Life is Beautiful）",
         "role": "元Microsoft・メタトレンド投資＆フィジカルAI先導視点",
-        "items": [
-          {
-            "title": "【監修 中島聡】人の動画だけでロボットにピアノを教える方法【Persim Labs】 - GMO AI&ロボティクス商事",
-            "link": "https://news.google.com/rss/articles/CBMiakFVX3lxTE54dG1LQXpyaUZ6UTRHcWdDcWFMUGtUVlFqLTJLTU5PQWxqTUlJMDNQbG1GdW4wUGItRmpCSHNBV2tibVpMWEFzM0taY1VEVWNLXzhYMVJUd3pDeUdLUl95M2xWMUc4Zk9yMEE?oc=5",
-            "published": "Fri, 25 Dec 2026",
-            "source_label": "公開記事・ニュース"
-          },
-          {
-            "title": "AIで変わる暮らしとお金 伝説のエンジニア・中島聡氏に聞く - 日本経済新聞",
-            "link": "https://news.google.com/rss/articles/CBMibEFVX3lxTE9RMVZlQmRsYk5zQmZ5Ni04YVRrWGN6N2ZyMlNjR3FGQ0I3WjJpbUlfT19ieVBMTGMtQVdYb25EaVBvQXZGQUJDTzlwd0dSX1NJRGRYYUxNMU9JdHRYVlh0cEQ0SUtLVlc5NUJNYw?oc=5",
-            "published": "Fri, 26 Jun 2026",
-            "source_label": "公開記事・ニュース"
-          },
-          {
-            "title": "中島聡氏を迎え、ASIと人類を議論 - Waseda University",
-            "link": "https://news.google.com/rss/articles/CBMiTkFVX3lxTFBsYV80TG9zQTZBUHE3QVBWZWxBZmpqZHZaTmpxbkNHekQ3al9sS2sxaGhQN09ab29EY2x4Zi1fZk1BZTJkM0RBamhxSlFrQQ?oc=5",
-            "published": "Mon, 14 Dec 2026",
-            "source_label": "公開記事・ニュース"
-          }
-        ]
+        "items": []
       },
       {
         "id": "monozukuri_taro",
         "name": "ものづくり太郎チャンネル",
         "role": "日本製造業・FA・精密部品の現場視点（複眼チェック）",
-        "items": [
-          {
-            "title": "Kiei、ものづくり太郎氏を迎えた講演会を名古屋で開催 AI時代の製造業における変革を議論 - PR TIMES",
-            "link": "https://news.google.com/rss/articles/CBMia0FVX3lxTE10UWQ2b2xCaWtma1U4UTZOSHdPTHlRY2NZV1RJWEg5VTlHcEFCd2t5WEZhM1kxQ1FlMWtQdW5najBQeTJ3S1h4VFpicVcyWVB4eFNBc29hbzhOOF9ITjAwQ1NmajZUY3pHb2d3?oc=5",
-            "published": "Mon, 07 Dec 2026",
-            "source_label": "公開記事・ニュース"
-          },
-          {
-            "title": "製造現場で進むAI活用、企業はどう備えるべき？ ものづくり太郎氏が解説 - マイナビニュース",
-            "link": "https://news.google.com/rss/articles/CBMiaEFVX3lxTE1pOFZlOEdrck9pMlpmaUtwYjFZN1luWHdCc3VhRG9lMGFrN2gyVHd0WnVqanNKVmhNRVptUzI5VlRFY3dMd3Y5djhmUDljVXdxRHNSSktxSzBRZWRKT2VZcFRVQmdWcmd3?oc=5",
-            "published": "Wed, 30 Sep 2026",
-            "source_label": "公開記事・ニュース"
-          },
-          {
-            "title": "ものづくり太郎氏が日本の製造業に檄！ 現場データという「手札」をどう切るか？ フィジカルAI時代の次の一手 - JBpress",
-            "link": "https://news.google.com/rss/articles/CBMiVkFVX3lxTE9ZUTR6V1N5NFNEQjRkYmptSk8wYUZKYjNmQVBkM2Iwc0YtTTVCTXkyUjduczRFNlBmNC11TGJMdUdmeWVCVWptLTJIQUwxX2RzblVWX1ZB?oc=5",
-            "published": "Tue, 14 Jul 2026",
-            "source_label": "公開記事・ニュース"
-          }
-        ]
+        "items": []
       },
       {
         "id": "physical_ai_news",
         "name": "フィジカルAI 業界ニュース",
         "role": "ロボティクス・ヒューマノイド・自動運転の最新動向",
-        "items": [
-          {
-            "title": "2026年下半期に注目すべき米国ロボティクス銘柄 - TradingKey",
-            "link": "https://news.google.com/rss/articles/CBMikwFBVV95cUxNTlRqVmg5SFhQQWRwYWM3OWZ3dFJBdENYcUwxSTVjV1VBQ3lSWmJnN2JHbU9RT0VCX2w4ZFlHSHF3b29YQWp5dG9BN3RIdnZLM2JZdml2ZGo1a1c1cXlNQ1Uta2JJdGhzV0Q3c0ZVcTViYW1UeTdiZmo4WS1mNHNLbEREMGJ5ZnU3bDZueHNvd0tnUVU?oc=5",
-            "published": "Sun, 27 Dec 2026",
-            "source_label": "業界ニュース"
-          },
-          {
-            "title": "ファナックなど大手ロボ3社、NVIDIAと連携強化 「次の産業革命」ファンCEO - 日経クロステック",
-            "link": "https://news.google.com/rss/articles/CBMibEFVX3lxTFA2VGRpWlo0RXczQUFCMncybUpKeGhfRzVLcEpOZXhubXdkdUZwZWc2ekU4VTNCMVg0am9uMVNjNmNMZzItRWFIQ3c2dU5ucTB2eklVbEl6UmtmR3NDaDZHa2tVWnBFc2kyQjdWTQ?oc=5",
-            "published": "Fri, 17 Jul 2026",
-            "source_label": "業界ニュース"
-          },
-          {
-            "title": "テスラ・Agility・PIなど、ヒューマノイド開発企業が集結、AI設計思想を議論 GTC2026レポート - ロボスタ",
-            "link": "https://news.google.com/rss/articles/CBMiZEFVX3lxTE5qamFvX1dnTHZPZjFxRExpVkVGS1pWdGMyb1JLaFI5cC14eGdDWndGUkM3S1BYY0xmVWxxRkVmMi1PWER1VDJsbHpwU1FkelBYWmZyZFN1Y0FfRk5ELTBHSXEwbkw?oc=5",
-            "published": "Wed, 18 Mar 2026",
-            "source_label": "業界ニュース"
-          }
-        ]
+        "items": []
       }
     ],
-    "trend_summary": "・動画学習やAIによる効率的なロボット制御技術の進化により、高度な動作を短期間で習得するフィジカルAIの開発が急加速しています。\n・ファナックなど大手ロボット企業とNVIDIAの連携強化に見る通り、製造現場の膨大なデータを活用した産業用AIの実装フェーズに入っています。\n・テスラや有力スタートアップによるヒューマノイド開発が本格化しており、次世代の産業革命を担う米国ロボティクス銘柄への投資妙味が高まっています。"
+    "trend_summary": "最新トピックの取得待機中です（次回オンライン実行時に自動更新されます）。"
   },
   "physical_ai_data": [
     {
@@ -328,20 +271,13 @@
       "category": "産業用ロボット・CNC",
       "thesis": "産業用ロボット・工作機械CNC制御の世界大手。工場自動化とフィジカルAI制御の中核。",
       "error": false,
-      "news": [
-        {
-          "title": "ファナック(株)【6954】：現物信用売買内訳時系列 - Yahoo!ファイナンス",
-          "link": "https://news.google.com/rss/articles/CBMiX0FVX3lxTE9JRGc5WUthaGV1M0RtZEpYMEdKWHZCV29Nb1IzN0hrSF8weHExc210RFQ4RXVBQnZ6VWNDdTNaS0Fuc0hmSlJ3UVNuRVdtaXg0UU8xemRRYWx3Q3p1cGN3?oc=5"
-        },
-        {
-          "title": "ファナック、今期経常を14％上方修正 - 株探",
-          "link": "https://news.google.com/rss/articles/CBMiUkFVX3lxTE5SX3M4aWlXaXVmeWR6UWtyeVhXcWpnaEt0LUtVUHVqYTdqb1VqTnF0QURiTE1RZzJFalBsZXRERndiODU2RWxsQ2gxVlFsUGZSSVE?oc=5"
-        },
-        {
-          "title": "ファナック純利益11%増見通し、27年3月期 ロボット好調・自社株買いも - 日経CNBC online",
-          "link": "https://news.google.com/rss/articles/CBMiVEFVX3lxTFB2S0tFUmJqNEdCMTB3N2lTTEtQcm9NUTNaSklwanVWeGVNSVRqQm8xaEVNU1FPTFpIS2RMU05HaEdUQ2FtVWdMN3p3RHVsN292YzJyZw?oc=5"
-        }
-      ],
+      "news": [],
+      "fundamentals": {
+        "per": null,
+        "pbr": null,
+        "roe": null,
+        "div_yield": null
+      },
       "data_date": "2026-12-28",
       "price": 6125,
       "price_diff": 7,
@@ -1807,7 +1743,7 @@
           "ma200": 6352.48
         }
       ],
-      "ai_comment": "株価は200日線を下回り移動平均線も下向きですが、大きな転換サインはなく底堅く推移しています。直近の発表では今期経常利益の上方修正やロボット事業の好調、自社株買いが好感されています。工場自動化の要である高い技術力を背景に、今後のフィジカルAI文脈での展開も中長期で注目されます。"
+      "ai_comment": "200日移動平均線を下回る水準での小動きが続いており、短期・長期の移動平均線も下向きで本格的な上昇トレンドには至っていません。ただ、主力の工作機械CNCや産業用ロボットは工場自動化の中核であり、今後はリアル空間を制御するフィジカルAI関連としての成長期待が下支え要因となります。"
     },
     {
       "code": "6506",
@@ -1815,20 +1751,13 @@
       "category": "サーボモーター・ロボット",
       "thesis": "ロボットの動作精度を決めるサーボモーター・インバータ・産業用ロボットの世界中核。",
       "error": false,
-      "news": [
-        {
-          "title": "(株)安川電機【6506】：株価・株式情報 - Yahoo!ファイナンス",
-          "link": "https://news.google.com/rss/articles/CBMiUkFVX3lxTE9NQlpCTVVSTFFEUU80dDZUX25qUHBOa0lNN2J3bkxlY0FfVjg3bEZnbGt0b0s4bHVZb1NBUk81M01tRmhhYWxyQUx6bVNvTnpPX1E?oc=5"
-        },
-        {
-          "title": "安川電機 (6506) の株価・株式 - QUICK Money World",
-          "link": "https://news.google.com/rss/articles/CBMiV0FVX3lxTE5pV1MyU3V3SVpFaWJWUEgxODZ1TnFCOXZGS2ZXZHFqWDFIV3BncVRnSnVHZWluc3hZaDY3UFBQT3ZYQk5NSHp2MktJQ2JneHdpVEExZXM4QQ?oc=5"
-        },
-        {
-          "title": "(株)安川電機【6506】：今の株価の理由は？値動きの背景をAIが解説 - Yahoo!ファイナンス",
-          "link": "https://news.google.com/rss/articles/CBMiX0FVX3lxTFBlc1JUQmFzRmlKTUVLVE55V1QzbXRBOXdoODFaV1hWSDl2RXpuSmR4Y2VDNlBhMWJfcEZ2WVBGcmhPeVVwal94bEEwZF9SRnV4TjhFRkt3REJSWl9Oc0VN?oc=5"
-        }
-      ],
+      "news": [],
+      "fundamentals": {
+        "per": null,
+        "pbr": null,
+        "roe": null,
+        "div_yield": null
+      },
       "data_date": "2026-12-28",
       "price": 4406,
       "price_diff": 32,
@@ -3294,7 +3223,7 @@
           "ma200": 5046.4
         }
       ],
-      "ai_comment": "株価は長期・中期の下落トレンドが継続しており、200日線を大きく下回る水準で推移するなど上値の重い展開となっています。一方で、産業用ロボットやサーボモーターで世界をリードする中核企業であり、人手不足や省人化を背景にしたフィジカルAI文脈での中長期的な需要期待は根強く存在します。"
+      "ai_comment": "200日線下（200日線から-12.7%）。中期線は下向き・長期線は下向き配列。 ロボットの動作精度を決めるサーボモーター・インバータ・産業用ロボットの世界中核。"
     },
     {
       "code": "6324",
@@ -3302,20 +3231,13 @@
       "category": "精密減速機（関節）",
       "thesis": "人型ロボット（ヒューマノイド）や小型ロボットの『手・関節』に不可欠な精密減速機で世界首位級。",
       "error": false,
-      "news": [
-        {
-          "title": "(株)ハーモニック・ドライブ・システムズ【6324】：株価・株式情報 - Yahoo!ファイナンス",
-          "link": "https://news.google.com/rss/articles/CBMiUkFVX3lxTE5xVHM4VUlrTUdhZ3Yzd2ltWkV6c2kzS2V4OGVuUV82N0lsdGpIc3hhZFByRUZfZzJUZXk5VTRpN0s5dzBYaDQ5MTFabVM4bFcxMWc?oc=5"
-        },
-        {
-          "title": "(株)ハーモニック・ドライブ・システムズ【6324】：株主優待 - Yahoo!ファイナンス",
-          "link": "https://news.google.com/rss/articles/CBMiX0FVX3lxTE1iSnpOcDBTWndsbnZ2RzgtakRqeW5oYWpUbktwU0hWb0x4bHY2X19OVkdOZ093cTc3bjBQZV9GMGZnZ2ZyeEwwLUJBZGN0WGVkU2l4RVVvR2hBVnFONkpv?oc=5"
-        },
-        {
-          "title": "ハーモニック、今期経常を22％上方修正、配当も8円増額 - 株探",
-          "link": "https://news.google.com/rss/articles/CBMiUkFVX3lxTFBzSHk3SDM3aFRkWTZ4WjctM0ZLM0NVWGVKLWp0Q01WYkhMamZjS1AyeHhEanFZemZsek1Od1FfRGNiYWJGNm5pbEtoOGlyb08ySGc?oc=5"
-        }
-      ],
+      "news": [],
+      "fundamentals": {
+        "per": null,
+        "pbr": null,
+        "roe": null,
+        "div_yield": null
+      },
       "data_date": "2026-12-28",
       "price": 6745,
       "price_diff": 255,
@@ -4781,7 +4703,7 @@
           "ma200": 5745.34
         }
       ],
-      "ai_comment": "株価は200日線を上回り堅調ですが、中期と長期の移動平均線は下向きで大きな転換サインは出ていません。直近の業績では今期経常利益の大幅な上方修正と増配が発表され、好材料が出ています。人型ロボットの関節に不可欠な精密減速機で世界首位級であり、フィジカルAI文脈での中長期的な成長期待が支えとなっています。"
+      "ai_comment": "200日線上（200日線から+17.4%）。中期線は下向き・長期線は下向き配列。 人型ロボット（ヒューマノイド）や小型ロボットの『手・関節』に不可欠な精密減速機で世界首位級。"
     },
     {
       "code": "6268",
@@ -4789,20 +4711,13 @@
       "category": "精密減速機（大型関節）",
       "thesis": "産業用・大型ロボット向け精密減速機で世界トップシェア。フィジカルAI量産時の主要部品サプライヤー。",
       "error": false,
-      "news": [
-        {
-          "title": "【決算速報】ナブテスコ、1-9月期(3Q累計)最終が44％増益で着地・7-9月期は12％減益(株探ニュース) - Yahoo!ファイナンス",
-          "link": "https://news.google.com/rss/articles/CBMihwFBVV95cUxOWmc1bUN3a19uMk1vanUzOEVQY0RLS3VhdzQzMi1GZmx2SjJJTXlnbGJ6a3FqVnd3aVdBMDZLekYwTy1oLWd3RHVBUEpqaVp6c1lJLXdDcWJQc21pdk14R2VWN2VIM1dlSW5DUUtnUzB1U1FLZnA0ckRWTnh5NkUwZGRrblN2S1U?oc=5"
-        },
-        {
-          "title": "ナブテスコが大幅続伸、国内有力調査機関は目標株価６１５０円に引き上げ - 株探",
-          "link": "https://news.google.com/rss/articles/CBMiYEFVX3lxTE1JSk1NWHFsSUpNS050bEtpMlNyMHFGWWJwZlhNQzVCcXJNVENURWhiaC0yZnRRRGxXemFneFNXSWRkTlg5VkVoNlhGbG9SR202SEFZbXlvTmVhX2djUnNyTg?oc=5"
-        },
-        {
-          "title": "ナブテスコ 、光造形装置などの製造子会社シーメットを戸畑グループに譲渡 - M&A Online",
-          "link": "https://news.google.com/rss/articles/CBMiSkFVX3lxTE11cHNsWkNLMXRSM3M0RVFHNkV3MzJEQ0lxcmdMeWlRSU1WVkpWQnRTN2FsQzdoc29yMjlMVHEwRHhLVEltcFpnMHlR?oc=5"
-        }
-      ],
+      "news": [],
+      "fundamentals": {
+        "per": null,
+        "pbr": null,
+        "roe": null,
+        "div_yield": null
+      },
       "data_date": "2026-12-28",
       "price": 4364,
       "price_diff": 117,
@@ -6268,7 +6183,7 @@
           "ma200": 4570.7
         }
       ],
-      "ai_comment": "長期の移動平均線を下回る軟調な値動きが続いていますが、国内証券による高い目標株価の引き上げが好感され、株価は大幅な続伸を見せています。直近の四半期は減益となったものの、世界トップシェアを誇るロボット向け精密減速機はフィジカルAIの量産化における中核部品であり、将来的な需要拡大への期待が下支えとなっています。"
+      "ai_comment": "200日線を下回り移動平均線も下向きですが、大きな転換サインはなく底固めを模索する巡航推移となっています。主力の産業用ロボット向け精密減速機は世界トップシェアを誇り、今後のフィジカルAIや人型ロボットの量産化に伴って中長期的な部品供給の要として注目を集める銘柄です。"
     },
     {
       "code": "7012",
@@ -6276,20 +6191,13 @@
       "category": "ヒューマノイド・ロボティクス",
       "thesis": "人型ロボット・医療/産業ロボットに加え、防衛・航空宇宙までハードウェア実装力を持つ総合重工。",
       "error": false,
-      "news": [
-        {
-          "title": "川崎重工業(株)【7012】：株価・株式情報 - Yahoo!ファイナンス",
-          "link": "https://news.google.com/rss/articles/CBMiUkFVX3lxTE8yd01TWjUtZDhTZnlTT0Ntd080MnZyQ2RpbFV0ZmpKNUIxd29zVGI1OXo3T2xDRXRFM2VKV0o3NDJhX1BzRTdtdTZ3NjR6WUF0TVE?oc=5"
-        },
-        {
-          "title": "川崎重工業 | 7012.T 株価動向とリアルタイム相場 - BigGo ファイナンス",
-          "link": "https://news.google.com/rss/articles/CBMiTkFVX3lxTFB6cXp4ZUZtY1FjUjZadmEyVjZPeHZVVFNENFozdTBTemtobDNULVRxU0o3RVM2Zk54OXlrTmV1NHhqeXdFTDJ1Rkl3TGtadw?oc=5"
-        },
-        {
-          "title": "川崎重工株、造船拠点増強・防衛期待の両輪で狙う再浮上 - 日経ヴェリタス - 日本経済新聞",
-          "link": "https://news.google.com/rss/articles/CBMifkFVX3lxTE9aa2JTcmZQWHRXTlZQcVJONnZfWDRsSjNZQ21FcXNsNVpkVFpiWHpoTUUwT1NhTTJjUGRFMlU4QkFteU93cG4zSGVHS2Y4YzI3Z2lpUFdMU0tHOUNMcThvdmJLY3BZano5WW5idFRYQk9XcUNGeWVkaHZuYk51UQ?oc=5"
-        }
-      ],
+      "news": [],
+      "fundamentals": {
+        "per": 3.6,
+        "pbr": 1.78,
+        "roe": 13.0,
+        "div_yield": 1.99
+      },
       "data_date": "2026-12-28",
       "price": 1970,
       "price_diff": 36,
@@ -7764,7 +7672,7 @@
           "ma200": 2601.33
         }
       ],
-      "ai_comment": "現在株価は1,970円で、200日線を下回るものの、ネックラインを突破するダブルボトムを形成して底打ちの兆しが見え始めています。事業面では造船拠点の増強や防衛関連の期待に加え、人型ロボットや航空宇宙を支える強力なハードウェア実装力が改めて注目を集めています。"
+      "ai_comment": "200日線を大きく下回る低迷が続いていますが、直近では底打ちを示すダブルボトムを上抜けし、トレンド転換の兆しが見え始めています。防衛や航空宇宙で培った高度なハードウェア実装力を背景に、次世代の人型ロボットや産業用ロボットの展開など、フィジカルAI領域での実用化に向けた成長期待が持てる銘柄です。"
     },
     {
       "code": "6981",
@@ -7772,20 +7680,13 @@
       "category": "エッジAI・精密センサー部品",
       "thesis": "ロボット・自動運転の『目・感覚』を支える精密センサーやMLCC等の電子部品で世界トップ級。",
       "error": false,
-      "news": [
-        {
-          "title": "(株)村田製作所【6981】：株価・株式情報 - Yahoo!ファイナンス",
-          "link": "https://news.google.com/rss/articles/CBMiUkFVX3lxTE92ZDVQTWVBNHBNU3pqN1VzN09ReUVtc0txOW51aDAwWmZBQXkzS052X1JnYzEwRVQxYTZjQnZPMWdfbzE1NDJNc0h5R2ZNbmluWlE?oc=5"
-        },
-        {
-          "title": "移動平均線で読み解く！村田製作所の株価はどうなるのか - 四季報オンライン",
-          "link": "https://news.google.com/rss/articles/CBMiV0FVX3lxTE8yaFNCN3RqUFQzSktDdGFWVF9aQldReFo0NHpNaUtzRVptbFZNVFYyRXJqT1E0QWRhcFVvSG1qQXVVZW5fMEFhdTdaVjgtMW5RWEVzRmRUTQ?oc=5"
-        },
-        {
-          "title": "村田製、今期最終を17％上方修正・最高益予想を上乗せ - 株探",
-          "link": "https://news.google.com/rss/articles/CBMiUkFVX3lxTE9tSU1UWDdiR1M0Zmp1LURVRm1pdjhJWUhJUkM5dlBNb3VSUWE0akpra1FpZDhjNDBtSEY0dVB1a3MyQUxuU3hDcjM2NmxFRnVPZnc?oc=5"
-        }
-      ],
+      "news": [],
+      "fundamentals": {
+        "per": 22.4,
+        "pbr": 3.49,
+        "roe": 10.7,
+        "div_yield": 1.35
+      },
       "data_date": "2026-12-28",
       "price": 5190,
       "price_diff": -29,
@@ -9251,7 +9152,7 @@
           "ma200": 6746.82
         }
       ],
-      "ai_comment": "株価は主要な移動平均線を下回る厳しい位置で推移しており、中長期の下落トレンドが継続しています。一方で、今期業績の上方修正が発表されたほか、自動運転やロボットに欠かせない高精度センサーや電子部品で世界トップ級の実績を持ち、エッジAI関連としての成長期待は根強いものがあります。"
+      "ai_comment": "村田製作所は200日移動平均線を大きく下回る低迷が続いており、中期・長期のトレンドともに下向きの厳しいチャート状況です。一方で、自動運転やロボットの感覚器として不可欠なエッジAI向け精密センサーや積層セラミックコンデンサで世界トップ級のシェアを誇り、実需の回復を待つ中長期的な注目銘柄です。"
     }
   ],
   "watch_data": [
@@ -9261,20 +9162,13 @@
       "category": "",
       "thesis": "",
       "error": false,
-      "news": [
-        {
-          "title": "トヨタ自動車(株)【7203】：企業情報（決算時期・代表者名・大株主情報・IR動画など） - Yahoo!ファイナンス",
-          "link": "https://news.google.com/rss/articles/CBMiXEFVX3lxTFB5NXNKQTNCdVV3cXAxMkVfRWN3VEozRko5Zzk2R1NfRE1yY3dRYzdESF9wcWpzc3pBQUZidTJaZVRJRkRvOUpET2kxa2N1NzU0bFVBNTlrYXFrMFRE?oc=5"
-        },
-        {
-          "title": "トヨタ自動車[7203]：変更報告書 提出者：トヨタ自動車株式会社：日経会社情報DIGITAL - 日本経済新聞",
-          "link": "https://news.google.com/rss/articles/CBMibEFVX3lxTE1MU2tjakRIampyeWVQRlo4QkVBTmNYdUtkVHlSQ3JqeGczMTNrZnh1T0FHUkVIRXZtR0pva2xIZ0xrRFM2WVoyQTBwMmJMX3RXN0F1RGpEbkhfQW4wLUVyV2RLMUtCQVBPbDQ3eQ?oc=5"
-        },
-        {
-          "title": "トヨタ自動車（7203）2026年11月 販売･生産･輸出実績 - 四季報オンライン",
-          "link": "https://news.google.com/rss/articles/CBMiV0FVX3lxTE4xQXZISXBZM0hBR1o3SEhJTldDMlZsaTF0dTVISVloSHlOQmhJRFNjaWdoWnlGT2J2NjQtWDdjN0hnNWxKWEdxMTlZb3EzMFBUQVduNVhTYw?oc=5"
-        }
-      ],
+      "news": [],
+      "fundamentals": {
+        "per": 11.0,
+        "pbr": 1.12,
+        "roe": 11.6,
+        "div_yield": 2.82
+      },
       "data_date": "2026-12-28",
       "price": 3551,
       "price_diff": 11,
@@ -10740,7 +10634,7 @@
           "ma200": 3073.49
         }
       ],
-      "ai_comment": "長期的な上昇トレンドを示す王道の上向きチャートを維持しつつ、現在は大きな加熱感のない安定した巡航速度で推移しています。直近のニュースでは特段の急変動要因は見当たらず、堅調な販売や生産の実績をベースに着実な事業運営が続けられている状況です。足元は目立った売買サインが出ていないため、中長期の視点を崩さずに落ち着いた構えで動向を見守るのが妥当な局面と言えます。"
+      "ai_comment": "200日線上（200日線から+15.5%）。中期線は上向き・長期線は上向き配列。"
     },
     {
       "code": "6758",
@@ -10748,20 +10642,13 @@
       "category": "",
       "thesis": "",
       "error": false,
-      "news": [
-        {
-          "title": "ソニー(株)【6758】：株価・株式情報 - Yahoo!ファイナンス",
-          "link": "https://news.google.com/rss/articles/CBMiUkFVX3lxTE1aTVBxQ0EwRHdaUThZZG5DMEhXRmRWZDUza1RfYmVKa05SdlZMNzdZaW9RUDhmWGFIYXdfWURXdHJscFR6eFhZenU5YXJHMmdEdGc?oc=5"
-        },
-        {
-          "title": "ソニーＧ、今期最終を10％上方修正・最高益予想を上乗せ - 株探",
-          "link": "https://news.google.com/rss/articles/CBMiUkFVX3lxTFBiV1ZFR3NRX29JZlI2ODhRMV9nOURMZmNQWkF6ak5GRGxWMnlYbG1kdy1pX1FiZlREaVpzVGFsZ0szeTdjN2RIVk1QaTlta0N5V3c?oc=5"
-        },
-        {
-          "title": "ソニーは最高益でも株価低迷…AI相場に取り残された優等生が巻き返しを図る - ニューズウィーク日本版",
-          "link": "https://news.google.com/rss/articles/CBMiZ0FVX3lxTE5Fai1IRGVtZVotTmZDU0gtTkc1QWkxS3d3MG1GUU5kRmZDS0tlRWZFWXBEWndjcTB0RGJ0aU1OOUhOZU9Vb3pxRFNQX3dHOHFNcXd4aEE4ZGFaeWpnbTdGQlBlV2Z0V3c?oc=5"
-        }
-      ],
+      "news": [],
+      "fundamentals": {
+        "per": 23.4,
+        "pbr": 2.92,
+        "roe": 15.0,
+        "div_yield": 0.83
+      },
       "data_date": "2026-12-28",
       "price": 4233,
       "price_diff": -28,
@@ -12227,7 +12114,7 @@
           "ma200": 3667.13
         }
       ],
-      "ai_comment": "株価は200日線を大きく上回り、移動平均線もすべて上向きで推移するなど巡航速度の堅調な流れを維持しています。業績面では今期最終利益の上方修正や最高益予想の更なる上乗せが発表され好調ですが、市場の関心がAI関連に向かう中で株価は伸び悩む動きが見られます。フィジカルAIや半導体など実業の強みが再び評価されるかが今後の焦点となります。"
+      "ai_comment": "ソニーグループの株価は２００日線を大きく上回り、主要な移動平均線も上向きで推移するなど中長期の上昇トレンドを順調に維持しています。直近で目立ったニュースはありませんが、ゲームや音楽、イメージセンサーなど幅広い事業基盤が強みであり、今後はロボティクスやセンシング技術などのフィジカルＡＩ領域での展開にも引き続き注目が集まります。"
     },
     {
       "code": "8411",
@@ -12235,20 +12122,13 @@
       "category": "",
       "thesis": "",
       "error": false,
-      "news": [
-        {
-          "title": "(株)みずほフィナンシャルグループ【8411】：今の株価の理由は？値動きの背景をAIが解説 - Yahoo!ファイナンス",
-          "link": "https://news.google.com/rss/articles/CBMiX0FVX3lxTE1abXcwUmxYOTlxeEtBbWNNdS1nWUY0UlRRYWdpNzBzZEZ3dEFoQko1X1BQYVZTemFzMG8wcFptekFnNkdIRC1BS0Rwa1BWLTVFRlFnLTYwdTFXMWJERERr?oc=5"
-        },
-        {
-          "title": "みずほFG株、上げ幅拡大 配当再投資で高利回り株の買い観測 - 日本経済新聞",
-          "link": "https://news.google.com/rss/articles/CBMibEFVX3lxTFBuN25hcVlwaDZvNnoxUmlTdGJhSmQ2S1BidkZBV3oyUXRVMG81M21jdTROZm5wWUl6SWxLUTRIYUplNkxSTG1meFZMWXk5VUZQZ05NalN3dC1MMHdsME1BRWtMRHc0R0x6RzFfbg?oc=5"
-        },
-        {
-          "title": "みずほフィナンシャルグループ【8411】株価掲示板｜投資家のコメント - Moomoo",
-          "link": "https://news.google.com/rss/articles/CBMiXkFVX3lxTE8tMGdxYXNDeGxpdnN6WDFyTmtYRTNicW5ES2F4RFRXbUlCWVJiV2xmcnlhbTdWbzZfSWxEZHRoU0c1N3I0WUpJOW5vRll4UTd4dGdlSGFYaXR6d2dEMGc?oc=5"
-        }
-      ],
+      "news": [],
+      "fundamentals": {
+        "per": 22.6,
+        "pbr": 1.64,
+        "roe": 13.1,
+        "div_yield": 2.65
+      },
       "data_date": "2026-12-28",
       "price": 7561,
       "price_diff": 84,
@@ -13714,7 +13594,7 @@
           "ma200": 7601.68
         }
       ],
-      "ai_comment": "いまのチャートは200日線の下で推移しており、中期の移動平均線も下向きですが、長期線は上向きを維持し大きな転換サインのない巡航速度の動きとなっています。ニュース面では配当再投資に伴う高利回り株への買い観測から上げ幅を拡大しており、堅調な株主還元を背景にした買い支えが市場で意識されています。"
+      "ai_comment": "200日移動平均線の近辺で上下しながらも中長期の方向性を探る巡航推移が続いており、大きなトレンドは出ていません。特段の新規材料は見当たらないものの、高水準のROEを背景に安定した業績が意識されています。全体相場の地合いを見極めつつ、落ち着いた値動きの中で次の方向感を待つ局面と言えます。"
     },
     {
       "code": "8306",
@@ -13722,20 +13602,13 @@
       "category": "",
       "thesis": "",
       "error": false,
-      "news": [
-        {
-          "title": "(株)三菱ＵＦＪフィナンシャル・グループ【8306】：企業情報（決算時期・代表者名・大株主情報・IR動画など） - Yahoo!ファイナンス",
-          "link": "https://news.google.com/rss/articles/CBMiXEFVX3lxTFBHN2lMMTFTNGhuRFlRM1NoNWlPWmt5YS1LdFlaX094TFN2aHlzX3ZBUDBBRjlmdlRsNlQ4XzZuSmtOa0xpYl9XdFY2THhHcDBRWHlKOVFQUHU0M093?oc=5"
-        },
-        {
-          "title": "三菱UFJなど銀行株の上値重い 米利上げ継続観測で買いも - 日本経済新聞",
-          "link": "https://news.google.com/rss/articles/CBMibEFVX3lxTFB0V2VsQmczcVdITmE0MUlzTVNjRGFRdFVZSk1QcGRfNGR4UzFtS0owWEdkRkhxenpmaWRxdU1CcEJDVm1wdTZVNzJlYjFxM3llTl9jc2R4cFJiZ01Ga3YzamFhX19abEYtTFI5Vw?oc=5"
-        },
-        {
-          "title": "(株)三菱ＵＦＪフィナンシャル・グループ【8306】：株価・株式情報 - Yahoo!ファイナンス",
-          "link": "https://news.google.com/rss/articles/CBMiUkFVX3lxTE1DQlZmdXRPeUp2YnNwXzhlLTBLbGZubWlVaFpMNU4xM3I0bVBCWXlOZWN4N05UdDBVekhKN3JiUXJVMGZRdlpzaEdSSF9sdGt2aHc?oc=5"
-        }
-      ],
+      "news": [],
+      "fundamentals": {
+        "per": 20.3,
+        "pbr": 1.52,
+        "roe": 9.6,
+        "div_yield": 3.39
+      },
       "data_date": "2026-12-28",
       "price": 3070,
       "price_diff": 30,
@@ -15201,7 +15074,7 @@
           "ma200": 3210.02
         }
       ],
-      "ai_comment": "三菱ＵＦＪフィナンシャル・グループの株価は２００日移動平均線を下回る位置で推移しており、中期の移動平均線も下向きのため上値の重さが意識される展開です。米国における利上げ継続観測が買い材料になる一方で、明確なトレンド転換のサインは出ておらず、現在は手掛かりを欠いたまま巡航速度での動きが続いています。"
+      "ai_comment": "現在の三菱UFJフィナンシャル・グループは、株価が200日線を下回り、移動平均線も下向きですが、中長期"
     },
     {
       "code": "8035",
@@ -15209,20 +15082,13 @@
       "category": "",
       "thesis": "",
       "error": false,
-      "news": [
-        {
-          "title": "東京エレクトロン(株)【8035】：現物信用売買内訳時系列 - Yahoo!ファイナンス",
-          "link": "https://news.google.com/rss/articles/CBMiX0FVX3lxTE5qWk0wczNvNHgxVzdEbklLVHpkaWpQRGhGelNtdEpvZEh6M1N1dkNSYnBMMnhwUm5oYnhyWnN1LU1Pc1ZtVEdhRHMzcTd5QW9BRnp1dEZ6eEprME5FZkNz?oc=5"
-        },
-        {
-          "title": "東京エレクトロン株に割安感 米ラムリサーチなどに先端向けで対抗 - 日本経済新聞",
-          "link": "https://news.google.com/rss/articles/CBMifkFVX3lxTE5kUHE4N3VpanV1VENGeUJ4VXRCa1pzZDJZV2dVMzdOYzY3RkwwNTRjNjZIWDRKQjE3N0l5QTVudjM1RXNZLU55OXJoVTBLcGFoWFV6Q3REYXM1dUw5SHQwZTdveHZYd0twWkZ3SGNJT3RQVmtiWWt4OElmakJfUQ?oc=5"
-        },
-        {
-          "title": "東エレク、非開示だった今期経常は87％増で2期ぶり最高益、未定だった配当は523円実施、実質52％増配 - 株探",
-          "link": "https://news.google.com/rss/articles/CBMiUkFVX3lxTFBfeFhCZXN5U282b3hPT00wSGlRbVB5OGdqaU80VHQtNWFPaDZEaDBEM09IRFBYbVVJWGs1ZWVoX0F4elBleURReXE0ZXZHNzVDb2c?oc=5"
-        }
-      ],
+      "news": [],
+      "fundamentals": {
+        "per": 6.4,
+        "pbr": 8.4,
+        "roe": 33.8,
+        "div_yield": 1.95
+      },
       "data_date": "2026-12-28",
       "price": 7987,
       "price_diff": -35,
@@ -16688,7 +16554,7 @@
           "ma200": 10180.71
         }
       ],
-      "ai_comment": "200日線を大きく下回り中長期の移動平均線も下向きですが大きな転換サインはなく巡航推移となっています。米ラムリサーチに対抗する先端半導体向け装置の割安感が意識される中今期は大幅な増益と増配を予定しており業績面の下支えが期待されます。"
+      "ai_comment": "長期の移動平均線を下回る弱い値動きが続いており、中長期の下落トレンドから大きな好転の兆しは見られません。ニュースや特段の材料はないものの、世界的な半導体製造装置の需要動向を背景に、今後はAI向け先端ロジックや次世代メモリ分野での受注回復が株価の底入れに向けた重要な注目点となります。"
     },
     {
       "code": "9432",
@@ -16696,20 +16562,13 @@
       "category": "",
       "thesis": "",
       "error": false,
-      "news": [
-        {
-          "title": "ＮＴＴ[9432]の株価・株主優待など。 - 日本経済新聞",
-          "link": "https://news.google.com/rss/articles/CBMiY0FVX3lxTE0yWGpUd1JlMkM4WDJ0VzNUVWZmOEwwMTJsTVBVMGtleXBEay1mRnYtNGtVNjVEMWpfekF0YjkyZEliMFEtbmQ4Z2VTR0RQTkw0aUhodzNQNGJQOWRtUUhUVzRidw?oc=5"
-        },
-        {
-          "title": "日本電信電話(株)【9432】：掲示板 - Yahoo!ファイナンス",
-          "link": "https://news.google.com/rss/articles/CBMiWkFVX3lxTE9oNkN5c0NjSnZ2ODhHRnRMSllsRUJaUlo1enlTbk5wOUVtWVplZXVlM0V2QjBQYk5vel84S0ZZVEo2dk9XN2I2X0pMSVh6TktKRW1GaHEwSkNZdw?oc=5"
-        },
-        {
-          "title": "株式の概要 | 株式・債券情報 | 株主・投資家情報 - group.ntt",
-          "link": "https://news.google.com/rss/articles/CBMiVEFVX3lxTE5RTTk2ZnRDUzJXR05xWWZBVEt3RXFRcWxCczVxU0RlRWZmVENWM0tkbHFQajM0ZURFR1NuMnlPQ2JWYV8tTWtkOWUxSGpoczdnN3dRRg?oc=5"
-        }
-      ],
+      "news": [],
+      "fundamentals": {
+        "per": 12.5,
+        "pbr": 1.48,
+        "roe": 9.8,
+        "div_yield": 2.95
+      },
       "data_date": "2026-12-28",
       "price": 183,
       "price_diff": 0,
@@ -18179,7 +18038,7 @@
           "ma200": 159.01
         }
       ],
-      "ai_comment": "25日線"
+      "ai_comment": "NTTの株価は200日線を大きく上回り、中期移動平均線のゴールデンクロスも点灯して強い上昇トレンドを維持しています。特段の新規材料はないものの、主力の通信事業が安定していることに加え、次世代インフラであるIOWN構想やAI分野への展開に対する中長期的な期待感が下値を支えています。"
     },
     {
       "code": "8058",
@@ -18187,20 +18046,13 @@
       "category": "",
       "thesis": "",
       "error": false,
-      "news": [
-        {
-          "title": "三菱商事(株)【8058】：掲示板 - Yahoo!ファイナンス",
-          "link": "https://news.google.com/rss/articles/CBMiWkFVX3lxTE95OHcxY3l3ZlRMdG56MGhDYVV1QzI5cGthbFlKVUc0TzZVd3d4ZGJJd2ZqLXhGVVRpaUwzME9BYU9IdVRKWE9vU0JmZ3FaTFBDUFdYRmZQUm5SUQ?oc=5"
-        },
-        {
-          "title": "三菱商事(株)【8058】：今の株価の理由は？値動きの背景をAIが解説 - Yahoo!ファイナンス",
-          "link": "https://news.google.com/rss/articles/CBMiX0FVX3lxTE5yRy11RmJPVy1YSThKaUZZR1Z6M0l2ZEVHVXU1M0RVSVNEY3JRT3pjdlQ0cUgtNU5zaS03SmJaZDhhcktsWE9MbFg5RDRVMUNrTmxsZloxcHRTTVZHSWJB?oc=5"
-        },
-        {
-          "title": "三菱商事[8058]：変更報告書（短期大量譲渡） 提出者：三菱商事株式会社：日経会社情報DIGITAL - 日本経済新聞",
-          "link": "https://news.google.com/rss/articles/CBMibEFVX3lxTE1RWnpMY1VjeXRhaFRicS1tMW1MMXFFX0tZeUJfRDdKc3laVDVBUjNBTmRDVjJua3B0akFRb2ItVHdmZE9rajZ2NHNuZnhhbmxmYWdxQVk3dGoyVmNUWWJmOE1yZ3p5V0loQ1VYNw?oc=5"
-        }
-      ],
+      "news": [],
+      "fundamentals": {
+        "per": 24.4,
+        "pbr": 1.94,
+        "roe": 11.7,
+        "div_yield": 2.46
+      },
       "data_date": "2026-12-28",
       "price": 5120,
       "price_diff": 70,
@@ -19666,7 +19518,7 @@
           "ma200": 4922.55
         }
       ],
-      "ai_comment": "株価は200日移動平均線の上方を維持し、主要な中期・長期の移動平均線も上向きで推移するなど、大きな崩れのない巡航速度の動きとなっています。直近では自社株の短期大量譲渡に関する変更報告書が提出されていますが、足元の業績を大きく揺るがすような特段の悪材料や急変のサインは見当たりません。資源高への耐性や非資源分野での収益基盤も安定しており、手堅いトレンドが継続しています。"
+      "ai_comment": "株価は主要"
     },
     {
       "code": "7974",
@@ -19674,20 +19526,13 @@
       "category": "",
       "thesis": "",
       "error": false,
-      "news": [
-        {
-          "title": "任天堂(株)【7974】：今の株価の理由は？値動きの背景をAIが解説 - Yahoo!ファイナンス",
-          "link": "https://news.google.com/rss/articles/CBMiX0FVX3lxTE5NTjdJRmVQS1hjZGdYanpFX0NTMEg1d3Ryakt0WFVXUk1QenF4UF9LRWlzcmdqUEtlWWJRZlFXNFdSOElfYUVDeUw1cnRkMEthelVjeGJKRGxPaWlJWXdv?oc=5"
-        },
-        {
-          "title": "任天堂(株)【7974】：決算情報 - Yahoo!ファイナンス",
-          "link": "https://news.google.com/rss/articles/CBMiYEFVX3lxTE96Q2ZhVXpXTGVpeWVvUkg4Ml9VNFo0SUxoNDdEWVJMU2htamdsWm9Id250TzI1VzNiVnRKYUlzYUNrdWVqQTBGTnN1WXhKSEt5WGdhZmN1ZkFfWW9LWXU0eQ?oc=5"
-        },
-        {
-          "title": "任天堂、上期経常は27％増益で着地 - 株探",
-          "link": "https://news.google.com/rss/articles/CBMiUkFVX3lxTE80aHk1WjhISGpZYWZDS0FhT2x0ckVPVmpUcXcxZ3laVEtSNEhFVDl2aFFXaTVZRTJpaGVldXJOOWUwUXlIaTJ6TlNMZVZ6R2x4a1E?oc=5"
-        }
-      ],
+      "news": [],
+      "fundamentals": {
+        "per": 28.1,
+        "pbr": 3.69,
+        "roe": 15.4,
+        "div_yield": 2.69
+      },
       "data_date": "2026-12-28",
       "price": 9406,
       "price_diff": -46,
@@ -21162,7 +21007,7 @@
           "ma200": 8162.57
         }
       ],
-      "ai_comment": "中長期の移動平均線が上向きで推移し、株価は200日線の上方に位置するうえ、直近ではダブルボトムのネックラインを突破して底打ち感が強まっています。業績面では上期経常利益が２７％増益と堅調に着地しており、次世代機への期待感と合わせて下値の堅さが意識される展開となっています。"
+      "ai_comment": "株価は200日線を上方に維持しつつ、底値圏からダブルボトムを形成してネックラインを突破しており、中長期ともに上向きの安定した上昇トレンドを描いています。直近の特段のニュースはないものの、高いROEや健全な指標を背景に、足元は底堅い値動きが続いています。"
     },
     {
       "code": "6146",
@@ -21170,20 +21015,13 @@
       "category": "",
       "thesis": "",
       "error": false,
-      "news": [
-        {
-          "title": "(株)ディスコ【6146】：掲示板 - Yahoo!ファイナンス",
-          "link": "https://news.google.com/rss/articles/CBMiWkFVX3lxTE1zQmt2MERDdWxhWjY3aGFaMWRYRWZWamZHcVdSWW9rbVNyRHh5RmhURGhYS0tJNFd3OFhkVDZWYkJFbWllUXZ1UHNBR2Vzd01mX3p1bEJYaUREdw?oc=5"
-        },
-        {
-          "title": "ディスコ (6146) の株価・株式 - QUICK Money World",
-          "link": "https://news.google.com/rss/articles/CBMiV0FVX3lxTE42dk1xS3RGSjZWMnY1emdWRjJMS2Q1OWlONnQ2NDAyVkpsaWo1YjJleW5IY0VKUGY4SGZWb1VxcEpHVlRNT2w0TnEwVExTWlBDb2hNVzQ4SQ?oc=5"
-        },
-        {
-          "title": "ディスコ、上期経常は44％増益で着地、上期配当を15円増額 - 株探",
-          "link": "https://news.google.com/rss/articles/CBMiUkFVX3lxTE1VZzREMEJjMDdyNXNibFdvbWNnN2szUUVVcVpMUmZZT2ZOallOTnY2WC1UdEYtWFBOUnFjekVmalZ3TDl5b1FzX2dGaFJweVFTQUE?oc=5"
-        }
-      ],
+      "news": [],
+      "fundamentals": {
+        "per": 34.1,
+        "pbr": 8.02,
+        "roe": 27.9,
+        "div_yield": 1.23
+      },
       "data_date": "2026-12-28",
       "price": 45740,
       "price_diff": 110,
@@ -22649,8 +22487,8 @@
           "ma200": 61374.09
         }
       ],
-      "ai_comment": "株"
+      "ai_comment": "200日線を大きく下回る低迷が続き、移動平均線も下向きで厳しい調整局面となっています。直近のニュースはありませんが、半導体製造装置の主力としてAIサーバーや先端半導体向け需要への期待は根強く、中長期的な成長力は保たれています。"
     }
   ],
-  "voice_script": "2026年12月28日時点のマーケットブリーフィングをお伝えします。 日経平均株価は59,947円、前日比マイナス298円。現在は200日移動平均線の下で警戒局面にあります。 日本株の市場温度計は100点満点中46点、判定は中立。米国フィアーアンドグリード指数は52点、中立です。 セクターローテーション4分野では、直近1か月で機械・ロボット・景気敏感がプラス13.0パーセントと最も強く、一方ハイテク・半導体・AIはマイナス2.5パーセントと一服しています。 米国フィジカルAI先行指標は、エヌビディアが前日比プラス0.0パーセント、テスラが前日比マイナス1.9パーセントでした。 注目チャートサインとして、川崎重工業にダブルボトム突破、NTTに中期ゴールデンクロス、任天堂にダブルボトム突破が点灯しています。 いまの相場温度。日米の温度差と日経200日線から見た現在地は、日経平均が節目の200日線を下回り警戒感が必要な一方、日米ともに市場の熱気は中立水準で落ち着いた状態にあります。 資金の流れ。4分野セクターローテーションから読み取れる資金シフトは、半導体などハイテク株が調整する中で、機械やディフェンシブ関連などの堅実な分野へ物色の矛先が向かっています。 以上、本日のシンプル市場ブリーフィングでした。"
+  "voice_script": "2026年12月28日時点のマーケットブリーフィングをお伝えします。 日経平均株価は59,947円、前日比マイナス298円。現在は200日移動平均線の下で警戒局面にあります。 日本株の市場温度計は100点満点中46点、判定は中立。米国フィアーアンドグリード指数は52点、中立です。 セクターローテーション4分野では、直近1か月で機械・ロボット・景気敏感がプラス13.0パーセントと最も強く、一方ハイテク・半導体・AIはマイナス2.5パーセントと一服しています。 米国フィジカルAI先行指標は、エヌビディアが前日比プラス0.0パーセント、テスラが前日比マイナス1.9パーセントでした。 注目チャートサインとして、川崎重工業にダブルボトム突破、NTTに中期ゴールデンクロス、任天堂にダブルボトム突破が点灯しています。 いまの相場温度。日本株温度計は100点満点中46点、米国CNNは100点満点中52点。日経平均は59,947円です。 資金の流れ。直近1か月は 機械ロボット景気敏感 が資金流入トップ、ハイテク半導体AI が相対的に一服傾向。 以上、本日のシンプル市場ブリーフィングでした。"
 }
