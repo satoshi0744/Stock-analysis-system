@@ -625,16 +625,19 @@ def check_cockpit_completeness(market_pulse, physical_ai_items, watch_items, tar
 
 
 def build_cockpit_email_subject(market_pulse, target_latest_date):
-    """コックピット版（v4）の件名を生成する（市場温度計＋地合い警戒を3秒判別）。"""
+    """コックピット版（v4）の件名を生成する（日米市場温度計＋地合い警戒を3秒判別）。"""
     short_date = target_latest_date[5:].replace("-", "/") if len(target_latest_date) >= 10 else target_latest_date
-    fg = (market_pulse or {}).get("fear_greed") or {}
+    jp_fg = (market_pulse or {}).get("japan_fear_greed") or {}
+    us_fg = (market_pulse or {}).get("fear_greed") or {}
     nk = (market_pulse or {}).get("nikkei") or {}
-    score = fg.get("score", 50)
-    label = fg.get("label_ja", "中立")
+    jp_s = jp_fg.get("score")
+    us_s = us_fg.get("score", 50)
+    jp_lbl = jp_fg.get("label_ja", us_fg.get("label_ja", "中立"))
     is_caution = (market_pulse or {}).get("risk_gate_mode") == "CAUTION_OBSERVE_ONLY" or (nk.get("is_above_ma200") is False)
+    temp_tag = f"日{jp_s:.0f}({jp_lbl})/米{us_s:.0f}" if jp_s is not None else f"温度計{us_s:.0f}({jp_lbl})"
     if is_caution:
-        return f"【⚠️地合い警戒｜温度計{score:.0f}({label})】マーケット＆フィジカルAI通信 [{short_date}]"
-    return f"【🌡️温度計{score:.0f}({label})】マーケット＆フィジカルAI通信 [{short_date}]"
+        return f"【⚠️地合い警戒｜{temp_tag}】マーケット＆フィジカルAI通信 [{short_date}]"
+    return f"【🌡️{temp_tag}】マーケット＆フィジカルAI通信 [{short_date}]"
 
 
 def _format_simple_stock_line(item, show_category=False):
@@ -690,10 +693,13 @@ def build_cockpit_email_body(
         lines.append("【⚠️ 地合い警戒：日経平均200日線割れ】")
         lines.append("長期トレンド下向き局面のため、無理な買いは控え、市場温度計と底打ち確認（ダブルボトム等）を優先してください。\n")
 
-    # 1. 市場温度計・先行指標・セクターローテーション4分野
+    # 1. 市場温度計（日米2連）・先行指標・セクターローテーション4分野
+    jp_fg = (market_pulse or {}).get("japan_fear_greed") or {}
     nk_sign = "+" if nk.get("diff", 0) > 0 else ""
     lines.append(f"【🌡️ 今日の市場温度計 ＆ 先行指標（{target_latest_date} 終値）】")
-    lines.append(f"・Fear & Greed 温度計：{fg.get('score', 50):.0f}/100（{fg.get('label_ja', '中立')}） [{fg.get('source', '')}]")
+    if jp_fg:
+        lines.append(f"・🇯🇵 日本株 温度計：{jp_fg.get('score', 50):.1f}/100（{jp_fg.get('label_ja', '中立')}） [{jp_fg.get('basis', '')}]")
+    lines.append(f"・🇺🇸 米国 Fear & Greed：{fg.get('score', 50):.1f}/100（{fg.get('label_ja', '中立')}） [{fg.get('source', '')}]")
     lines.append(f"・日経平均：{nk.get('close', 0):,}円（{nk_sign}{nk.get('diff', 0):,}円 / {nk.get('diff_pct', 0.0):+.2f}%）｜ {nk.get('status_text', '')}")
 
     macro_parts = []

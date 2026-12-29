@@ -515,20 +515,153 @@ def compute_sector_rotation(
     }
 
 
+def compute_japan_fear_and_greed(
+    nikkei_summary,
+    sector_rot,
+    prices_dir=DEFAULT_PRICES_DIR,
+    target_date=None,
+    trading_dates_set=None,
+    fetch_online=False,
+):
+    """
+    日本株の市場心理温度計（日本版 Fear & Greed：0〜100）を完全無料で算出する。
+    構成要素（CNN Fear & Greed と同じ4本柱）:
+      1. 日経200日線モメンタム (30%)
+      2. 日本株の過熱・市場の幅（25日騰落レシオ相当＋200日線上比率） (30%)
+      3. 日本株の恐怖度（日経VI取得試行、不可時は日経20日実現ボラ年率%） (25%)
+      4. 攻め vs 守り（ハイテク＆機械 vs ディフェンシブの20日リターン差） (15%)
+    """
+    nk = nikkei_summary or {}
+    components = []
+    basis_parts = []
+
+    # 1. 日経200日線乖離（+10% -> 85, 0% -> 50, -10% -> 15）
+    ma200_diff = nk.get("ma200_diff_pct")
+    if ma200_diff is not None and math.isfinite(float(ma200_diff)):
+        s_mom = _clamp(50.0 + float(ma200_diff) * 3.5, 5.0, 95.0)
+        components.append((s_mom, 0.30))
+        basis_parts.append(f"日経200日線比 {ma200_diff:+.1f}%")
+
+    # 2. 日本株の市場の幅（代表24社の25日騰落レシオ相当 ＋ 200日線上比率）
+    all_codes = []
+    for b in SECTOR_BASKETS:
+        all_codes.extend(b["codes"])
+    adv_total, dec_total = 0, 0
+    for code in all_codes:
+        rows = _load_csv_closes(
+            os.path.join(prices_dir, f"{code}.csv"),
+            target_date=target_date,
+            trading_dates_set=trading_dates_set,
+        )
+        if len(rows) < 26:
+            continue
+        if fetch_online and target_date and rows[-1][0] != target_date:
+            continue
+        closes = [r[4] for r in rows[-26:]]
+        for idx in range(1, len(closes)):
+            if closes[idx] > closes[idx - 1]:
+                adv_total += 1
+            elif closes[idx] < closes[idx - 1]:
+                dec_total += 1
+
+    sectors = (sector_rot or {}).get("sectors") or []
+    above_vals = [float(s["above_ma200_pct"]) for s in sectors if s.get("sample_count", 0) > 0]
+    breadth_sub = []
+    toraku_ratio = None
+    if dec_total > 0 and (adv_total + dec_total) >= 50:
+        toraku_ratio = (adv_total / dec_total) * 100.0
+        # 騰落レシオ 70% -> 15, 100% -> 50, 130% -> 85
+        s_toraku = _clamp(50.0 + (toraku_ratio - 100.0) * (35.0 / 30.0), 5.0, 95.0)
+        breadth_sub.append(s_toraku)
+        basis_parts.append(f"25日騰落比 {toraku_ratio:.0f}%")
+    if above_vals:
+        avg_above = sum(above_vals) / len(above_vals)
+        breadth_sub.append(_clamp(avg_above, 5.0, 95.0))
+        basis_parts.append(f"200日線上 {avg_above:.0f}%")
+    if breadth_sub:
+        components.append((sum(breadth_sub) / len(breadth_sub), 0.30))
+
+    # 3. 日本株ボラティリティ恐怖度（日経VI試行 -> 日経20日実現ボラ年率%フォールバック）
+    jp_vol_val = None
+    jp_vol_label = ""
+    if fetch_online:
+        try:
+            import yfinance as yf_mod
+            hist = yf_mod.Ticker("^JNIV").history(period="1mo")
+            if hist is not None and not hist.empty and "Close" in hist.columns:
+                vals = [float(x) for x in hist["Close"].dropna().tolist() if math.isfinite(float(x)) and float(x) > 0]
+                if vals:
+                    jp_vol_val = vals[-1]
+                    jp_vol_label = f"日経VI {jp_vol_val:.1f}"
+        except Exception:
+            pass
+    if jp_vol_val is None:
+        nk_rows = _load_csv_closes(os.path.join(prices_dir, "N225.csv"), target_date=target_date)
+        if len(nk_rows) >= 21:
+            cs = [r[4] for r in nk_rows[-21:]]
+            rets = [math.log(cs[i] / cs[i - 1]) for i in range(1, len(cs)) if cs[i] > 0 and cs[i - 1] > 0]
+            if len(rets) >= 10:
+                mean_r = sum(rets) / len(rets)
+                var_r = sum((r - mean_r) ** 2 for r in rets) / (len(rets) - 1)
+                jp_vol_val = math.sqrt(var_r) * math.sqrt(252.0) * 100.0
+                jp_vol_label = f"日経20日変動率 {jp_vol_val:.1f}%"
+    if jp_vol_val is not None and math.isfinite(jp_vol_val):
+        # 年率ボラ/日経VI: 12% -> 85, 20% -> 50, 35% -> 10
+        s_vol = _clamp(50.0 + (20.0 - jp_vol_val) * 3.0, 5.0, 95.0)
+        components.append((s_vol, 0.25))
+        basis_parts.append(jp_vol_label)
+
+    # 4. 攻め vs 守り（リスク選好度：ハイテク＆機械の平均20日騰落 - ディフェンシブ20日騰落）
+    sec_map = {s["id"]: s for s in sectors if s.get("sample_count", 0) > 0}
+    if "hightech" in sec_map and "machinery" in sec_map and "defensive" in sec_map:
+        offense = (float(sec_map["hightech"]["ret_20d"]) + float(sec_map["machinery"]["ret_20d"])) / 2.0
+        defense = float(sec_map["defensive"]["ret_20d"])
+        spread = offense - defense
+        # +8% -> 80, 0% -> 50, -8% -> 20
+        s_pref = _clamp(50.0 + spread * 3.75, 5.0, 95.0)
+        components.append((s_pref, 0.15))
+        basis_parts.append(f"攻めvs守り {spread:+.1f}%")
+
+    if not components:
+        score = 50.0
+        basis = "データ不足のため中立表示"
+    else:
+        tw = sum(w for _, w in components)
+        score = round(sum(s * w for s, w in components) / tw, 1)
+        basis = " / ".join(basis_parts)
+
+    label_ja, label_en, color = classify_fear_greed(score)
+    return {
+        "score": score,
+        "label_ja": label_ja,
+        "label_en": label_en,
+        "color": color,
+        "source": "🇯🇵 日本株 市場温度計（日経200日線・騰落比・変動率・攻めvs守り合成）",
+        "basis": basis,
+        "toraku_ratio": round(toraku_ratio, 1) if toraku_ratio is not None else None,
+        "jp_volatility": round(jp_vol_val, 1) if jp_vol_val is not None else None,
+    }
+
+
 def generate_market_outlook(market_pulse, trusted_feed=None, api_key=""):
-    """市場温度計・セクター4分野・先行指標・信頼発信者トピックから情勢見通し（3〜5行）を生成する。"""
-    fg = market_pulse.get("fear_greed") or {}
+    """市場温度計（日米）・セクター4分野・先行指標・信頼発信者トピックから情勢見通し（4行）を生成する。"""
+    jp_fg = market_pulse.get("japan_fear_greed") or {}
+    us_fg = market_pulse.get("fear_greed") or {}
     nk = market_pulse.get("nikkei") or {}
     gl = market_pulse.get("global") or {}
     sr = market_pulse.get("sector_rotation") or {}
     m_news = market_pulse.get("macro_news") or []
 
-    # APIなし時の決定論的フォールバック文章
     nvda = gl.get("nvda") or {}
     tsla = gl.get("tsla") or {}
+    nk_close = nk.get("close") or 0
+    nk_diff = nk.get("diff") or 0
+    nk_diff_pct = nk.get("diff_pct") or 0.0
+
+    # APIなし・途中切れ時の決定論的フォールバック（必ず4行完結）
     fallback_lines = [
-        f"・市場心理は {fg.get('score', 50):.0f}/100（{fg.get('label_ja', '中立')}）、日経平均は {nk.get('close', 0):,}円（前日比 {nk.get('diff', 0):+,}円／{nk.get('status_text', '')}）です。",
-        f"・セクター資金動向：{sr.get('flow_summary', '確認中')}",
+        f"・【いまの相場温度】日本株温度計は{jp_fg.get('score', 50):.0f}/100（{jp_fg.get('label_ja', '中立')}）、米国CNNは{us_fg.get('score', 50):.0f}/100（{us_fg.get('label_ja', '中立')}）。日経平均は{nk_close:,}円（前日比{nk_diff:+,}円／{nk.get('status_text', '')}）です。",
+        f"・【資金の流れ】{sr.get('flow_summary', 'セクター動向を確認中')}",
     ]
     if nvda.get("ok") or tsla.get("ok"):
         p_txt = []
@@ -536,8 +669,10 @@ def generate_market_outlook(market_pulse, trusted_feed=None, api_key=""):
             p_txt.append(f"NVIDIA {nvda['price']:,}ドル({nvda['diff_pct']:+.1f}%・{nvda['movement_note']})")
         if tsla.get("ok"):
             p_txt.append(f"Tesla {tsla['price']:,}ドル({tsla['diff_pct']:+.1f}%・{tsla['movement_note']})")
-        fallback_lines.append(f"・米国フィジカルAI先行指標：{' ／ '.join(p_txt)}。")
-    fallback_lines.append("・基本姿勢：200日線の大局とFear & Greedの過熱・恐怖水準を確認しながら、無理な飛び乗りを避けて中長期の流れに沿って判断してください。")
+        fallback_lines.append(f"・【フィジカルAI潮流】米国先行指標は{' ／ '.join(p_txt)}。")
+    else:
+        fallback_lines.append("・【フィジカルAI潮流】ロボット・精密部品を中心に中長期の実需と個別ニュースを継続確認します。")
+    fallback_lines.append("・【今後の見通し・構え方】日米の温度差と200日線の大局を踏まえ、無理な飛び乗りを避けて押し目や底打ち確認（ダブルボトム等）を重視してください。")
     fallback_text = "\n".join(fallback_lines)
 
     if not api_key:
@@ -554,16 +689,14 @@ def generate_market_outlook(market_pulse, trusted_feed=None, api_key=""):
             curator_items.append(f"  - [{c['name']}] {it['title']}")
     curator_txt = "\n".join(curator_items[:5]) or "  - 取得なし"
 
-    nk_close = nk.get("close") or 0
-    nk_diff = nk.get("diff") or 0
-    nk_diff_pct = nk.get("diff_pct") or 0.0
     prompt = f"""
 あなたは忙しい管理職の個人投資家を支える冷静で誠実な投資参謀です。挨拶不要。
-以下の一次データをもとに、「最近の相場情勢と今後の見通し」を専門用語をかみ砕いた平易な日本語で、箇条書き4点（合計280〜360文字程度）に整理してください。
-※マークダウン記法（```や**等）は使わず、行頭「・」のプレーンテキストのみで出力すること。煽り表現は禁止。
+以下の一次データをもとに、「最近の相場情勢と今後の見通し」を専門用語をかみ砕いた平易な日本語で、必ず以下の4項目すべてを最後まで書き切ってください（合計260〜360文字程度）。
+※マークダウン記法（```や**等）は使わず、行頭「・」のプレーンテキスト4行のみで出力すること。煽り表現は禁止。
 
 【一次データ】
-・市場温度計（Fear & Greed）: {fg.get('score')}/100 ({fg.get('label_ja')}) [{fg.get('source')}]
+・日本株温度計: {jp_fg.get('score')}/100 ({jp_fg.get('label_ja')}) [{jp_fg.get('basis')}]
+・米国CNN Fear & Greed: {us_fg.get('score')}/100 ({us_fg.get('label_ja')})
 ・日経平均: {nk_close:,}円 (前日比 {nk_diff:+,}円 / {nk_diff_pct:+.2f}% / {nk.get('status_text', '')})
 ・S&P500: {(gl.get('sp500') or {}).get('price')} ({(gl.get('sp500') or {}).get('diff_pct')}%) / VIX: {(gl.get('vix') or {}).get('price')} / ドル円: {(gl.get('usdjpy') or {}).get('price')}円
 ・フィジカルAI先行指標: NVIDIA={nvda.get('price')}$({nvda.get('diff_pct')}% / {nvda.get('movement_note')}), Tesla={tsla.get('price')}$({tsla.get('diff_pct')}% / {tsla.get('movement_note')})
@@ -574,8 +707,8 @@ def generate_market_outlook(market_pulse, trusted_feed=None, api_key=""):
 ・信頼発信者・フィジカルAI最新トピック:
 {curator_txt}
 
-【出力項目（必ず4行）】
-・【いまの相場温度】市場心理（恐怖/強欲）と日経200日線から見た現在地
+【出力項目（必ず4行すべて完結させること）】
+・【いまの相場温度】日米の温度差と日経200日線から見た現在地
 ・【資金の流れ】4分野セクターローテーションから読み取れる資金シフト
 ・【フィジカルAI潮流】NVDA/TSLAや最新発信から見える追い風・注意点
 ・【今後の見通し・構え方】今後1〜4週間で意識すべきポイント（無理な買い控え含む）
@@ -583,7 +716,12 @@ def generate_market_outlook(market_pulse, trusted_feed=None, api_key=""):
     answer, _model, _err = _call_gemini(prompt, api_key, timeout=30)
     if answer:
         cleaned = [ln.strip() for ln in answer.splitlines() if ln.strip()]
-        return "\n".join(cleaned[:6])
+        joined = "\n".join(cleaned[:6])
+        # 途中切れ・極端な短文ガード（3行未満 or 120文字未満 or 末尾が句点等で閉じていない場合は安全フォールバック）
+        ends_cleanly = joined.endswith(("。", "）", ")", "！", "!"))
+        if len(cleaned) >= 3 and len(joined) >= 120 and ends_cleanly:
+            return joined
+        print(f"⚠️ [market_pulse] AI情勢見通しが不完全（{len(cleaned)}行/{len(joined)}字）のためフォールバック採用")
     return fallback_text
 
 
@@ -647,7 +785,8 @@ def build_voice_briefing_script(market_pulse, trusted_feed=None, physical_ai_ite
     絵文字・記号・英略語を排し、耳で聞いて30〜60秒で流れが掴める語り口にする。
     """
     nk = market_pulse.get("nikkei") or {}
-    fg = market_pulse.get("fear_greed") or {}
+    jp_fg = market_pulse.get("japan_fear_greed") or {}
+    us_fg = market_pulse.get("fear_greed") or {}
     gl = market_pulse.get("global") or {}
     sr = market_pulse.get("sector_rotation") or {}
 
@@ -668,9 +807,15 @@ def build_voice_briefing_script(market_pulse, trusted_feed=None, physical_ai_ite
             f"日経平均株価は{nk.get('close', 0):,}円、前日比{d_sign}{abs(d_val):,}円。現在は{ma_pos}。"
         )
 
-    parts.append(
-        f"市場の心理温度計、フィアーアンドグリード指数は100点満点中{fg.get('score', 50):.0f}点、判定は{_clean_for_speech(fg.get('label_ja', '中立'))}です。"
-    )
+    if jp_fg:
+        parts.append(
+            f"日本株の市場温度計は100点満点中{jp_fg.get('score', 50):.0f}点、判定は{_clean_for_speech(jp_fg.get('label_ja', '中立'))}。"
+            f"米国フィアーアンドグリード指数は{us_fg.get('score', 50):.0f}点、{_clean_for_speech(us_fg.get('label_ja', '中立'))}です。"
+        )
+    else:
+        parts.append(
+            f"市場の心理温度計、フィアーアンドグリード指数は100点満点中{us_fg.get('score', 50):.0f}点、判定は{_clean_for_speech(us_fg.get('label_ja', '中立'))}です。"
+        )
 
     leader = sr.get("leader")
     laggard = sr.get("laggard")
@@ -736,6 +881,14 @@ def collect_market_pulse(
         trading_dates_set=nk.get("trading_dates_set") or None,
         fetch_online=fetch_online,
     )
+    jp_fear_greed = compute_japan_fear_and_greed(
+        nikkei_summary=nk,
+        sector_rot=sector_rot,
+        prices_dir=prices_dir,
+        target_date=target_date,
+        trading_dates_set=nk.get("trading_dates_set") or None,
+        fetch_online=fetch_online,
+    )
     macro_news = fetch_macro_news_headlines(limit=5) if fetch_online else []
 
     # JSONシリアライズ可能にするため trading_dates_set は除外したコピーを格納
@@ -746,6 +899,7 @@ def collect_market_pulse(
         "data_date": nk_clean.get("date") or (target_date or ""),
         "nikkei": nk_clean,
         "risk_gate_mode": "CAUTION_OBSERVE_ONLY" if is_caution else "NORMAL",
+        "japan_fear_greed": jp_fear_greed,
         "fear_greed": fear_greed,
         "global": global_ind,
         "sector_rotation": sector_rot,

@@ -28,6 +28,11 @@
                     "channel_id": "UCY9KXoezyo6cp-YwguOOCcg",
                     "url": "https://www.youtube.com/channel/UCY9KXoezyo6cp-YwguOOCcg",
                     "label": "YouTube公式"
+                },
+                {
+                    "type": "google_news",
+                    "query": "ものづくり太郎 製造業 OR 半導体 OR ロボット OR AI",
+                    "label": "公開記事・ニュース"
                 }
             ]
         },

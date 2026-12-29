@@ -204,14 +204,29 @@ def generate_cockpit_dashboard(
     with open(os.path.join(history_dir, f"{actual_data_date}.json"), "w", encoding="utf-8") as f:
         json.dump(report_dict, f, ensure_ascii=False, indent=2)
 
-    fg = market_pulse.get("fear_greed") or {}
+    jp_fg = market_pulse.get("japan_fear_greed") or {}
+    us_fg = market_pulse.get("fear_greed") or {}
     nk = market_pulse.get("nikkei") or {}
     gl = market_pulse.get("global") or {}
     sr = market_pulse.get("sector_rotation") or {}
     m_news = market_pulse.get("macro_news") or []
     is_caution = (market_pulse.get("risk_gate_mode") == "CAUTION_OBSERVE_ONLY") or (nk.get("is_above_ma200") is False)
 
-    fg_svg = _build_fear_greed_svg(fg.get("score", 50), fg.get("label_ja", "中立"), fg.get("color", "#ffd54f"))
+    main_fg = jp_fg if jp_fg else us_fg
+    jp_fg_svg = _build_fear_greed_svg(main_fg.get("score", 50), main_fg.get("label_ja", "中立"), main_fg.get("color", "#ffd54f"))
+    us_score = max(0.0, min(100.0, float(us_fg.get("score", 50) or 50)))
+    us_fg_bar_html = f"""
+    <div style="margin-top:12px; padding:10px 12px; background:#0d1117; border:1px solid #262c36; border-radius:8px;">
+        <div style="display:flex; justify-content:space-between; align-items:baseline; font-size:0.84rem; margin-bottom:5px;">
+            <span>🇺🇸 <strong>米国 CNN Fear &amp; Greed</strong></span>
+            <span><strong style="font-size:1.05rem; color:{_esc(us_fg.get('color', '#ffd54f'))};">{us_score:.1f}</strong> <span style="color:{_esc(us_fg.get('color', '#ffd54f'))}; font-weight:700;">({_esc(us_fg.get('label_ja', '中立'))})</span></span>
+        </div>
+        <div style="position:relative; height:10px; border-radius:5px; background:linear-gradient(90deg, #ef5350 0%, #ff8a65 30%, #ffd54f 50%, #81c784 72%, #26a69a 100%);">
+            <div style="position:absolute; left:calc({us_score:.1f}% - 5px); top:-3px; width:10px; height:16px; background:#ffffff; border:2px solid #0d1117; border-radius:3px;"></div>
+        </div>
+        <div style="font-size:0.74rem; color:#8b949e; margin-top:5px;">{_esc(us_fg.get('basis', ''))}</div>
+    </div>
+    """
 
     caution_banner = ""
     if is_caution:
@@ -490,12 +505,13 @@ def generate_cockpit_dashboard(
 
     <!-- 上部コックピット 3連パネル -->
     <div class="cockpit-grid">
-        <!-- 1. Fear & Greed メーター -->
+        <!-- 1. 日米 Fear & Greed 市場温度計（日本株メイン＋米国CNN併記） -->
         <div class="panel">
-            <div class="panel-title"><span>🌡️ Fear &amp; Greed 市場温度計</span></div>
-            {fg_svg}
-            <div class="sub-note">{_esc(fg.get('source', ''))}</div>
-            <div class="sub-note">{_esc(fg.get('basis', ''))}</div>
+            <div class="panel-title"><span>🌡️ 🇯🇵日本株 ＆ 🇺🇸米国 市場温度計</span></div>
+            <div style="text-align:center; font-size:0.82rem; font-weight:700; color:#e6edf3; margin-bottom:2px;">🇯🇵 日本株 市場温度計（独自合成）</div>
+            {jp_fg_svg}
+            <div class="sub-note">{_esc(main_fg.get('basis', ''))}</div>
+            {us_fg_bar_html}
         </div>
 
         <!-- 2. セクターローテーション 4分野グラフ -->
