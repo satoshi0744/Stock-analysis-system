@@ -1,93 +1,69 @@
-# 株価分析システム（Market Intelligence）引き継ぎ書 & 開発方針（2026-12-29 最新版）
+# 株価分析システム（Market Cockpit v4）引き継ぎ書 & 開発方針（2026-12-29 最新版）
 
-本書は、株価分析システム本家（`Stock-analysis-system-main`）の現行アーキテクチャ（v2 ＋ Phase 1〜3 拡張）、主要モジュール構成、オフラインSkeptic検証の到達点、および次期開発方針を新しい開発セッションへ正確に引き継ぐためのドキュメントです。
+本書は、株価分析システム本家（`Stock-analysis-system-main`）の現行アーキテクチャ（**シンプル・コックピット版 v4**）、保存済みv2/v3定量検証資産、および今後の拡張方針を新しい開発セッションへ正確に引き継ぐためのドキュメントです。
 
 ---
 
-## 1. プロジェクト基本情報 & 現行アーキテクチャ
+## 1. プロジェクト基本情報 & 現行アーキテクチャ（v4）
 
 * **リポジトリ**: `satoshi0744/Stock-analysis-system`（ブランチ: `main`）
 * **ローカルパス**: `d:\workplace\Stock-analysis-system-main`
+* **設計思想（v4 への転換背景）**:
+  * 10年分の独立Skeptic検証（全22試行：`docs/trials.csv`）の結果、「細かなテクニカル条件を多段に積み上げるほど過剰適合し、納得感もエッジも落ちる」ことが実証された。
+  * そこで、安定稼働インフラ（10年CSV蓄積・休場日ガード・無料枠Gemini自動フォールバック・GitHub Actions配信）はそのまま活かしつつ、**「市場の温度計 × セクター4分野 × 信頼できる発信者＆フィジカルAI × 王道チャート4サイン」**へ大胆にシンプル化した。
 * **実行トリガー（`.github/workflows/daily_run.yml`）**:
-  * GitHub Actions 標準 `schedule(cron)` は大幅遅延のため廃止し、**Google Apps Script 等の外部トリガーおよび手動からの `workflow_dispatch` に一本化**（`concurrency` による多重実行防止付き）。
-  * 過去日補完用ワークフロー（`.github/workflows/backfill.yml`）は手動実行専用として分離。
-* **データ取得・永続化基盤**:
-  * **営業日判定（`market_calendar.py`）**: 個別銘柄非依存。Yahoo!ファイナンス（日本）の日経平均（`998407.O`）時系列を一次ソース、`yfinance`（`^N225`）を予備ソースとし、15:45 JST 確定ガードで未確定当日行を除外。
-  * **ローカル長期日足ストア（`price_store.py`）**: 東証プライム中核100銘柄＋日経平均（計101ファイル）の過去10年分日足データを `data/prices/*.csv` に永続保存。日常実行時は Yahoo!ファイナンス（日本）から日次差分のみを積み重ね、連続ブロック時はサーキットブレーカーで `yfinance` へ自動フォールバック。株式分割・併合による価格ギャップを自動検知し10年分を再取得。
-  * **配信前フェイルセーフ（`main.py` `check_data_completeness`）**: 日経平均取得失敗・監視銘柄過半数エラー・市場スキャン当日取得率70%未満のいずれかを検知した場合、不完全なレポート配信および履歴保存を中止して異常通知メールのみ送信。
+  * GAS等の外部トリガーおよび手動の `workflow_dispatch` に一本化（`concurrency` 多重実行防止付き）。
+  * デフォルト実行は **シンプル・コックピット版（v4）**。環境変数 `LEGACY_SCAN_MODE=1`（または `--legacy`）により旧v2/v3スキャンも無傷のまま実行可能。
 * **AI分析エンジン（`ai_analyzer.py`）**:
   * Google Generative Language API（v1beta REST / **完全無料枠運用**）。
-  * 優先フォールバック順: **`gemini-4-hydrogen` → `gemini-3.8-flash` → `gemini-3.5-flash-lite`**（環境変数 `GEMINI_MODEL` で先頭オーバーライド可能。有料専用モデルは誤課金防止のため除外）。
-* **成果物・配信先**:
-  * 静的Webダッシュボード: GitHub Pages（`public/index.html`、`lightweight-charts@4.1.1` 使用）
-  * 履歴JSON: `public/history/YYYY-MM-DD.json` および `public/report.json`
-  * メール配信: Gmail SMTP（通常時は `🟢買い検討あり / 🟡様子見候補あり / 🔴AI見送り判定 / ⏸️本日は見送り`、日経平均200日線割れ時は `⚠️地合い警戒・観察専用 / ⚠️地合い警戒・🔴AI見送り / ⚠️地合い警戒・⏸️本日は見送り` を件名で即時判別可能）
-* **ユーザーデータ（不可侵領域）**:
-  * `tracking_portfolio.json`（見守り銘柄ポートフォリオ）、`watchlist.json`（監視銘柄リスト）、`data/prices/*.csv`、`public/history/*.json` はシステム都合で削除・初期化・破壊的上書きしない。
-* **過去安定タグ（参照用）**: `stable-20261228`（v2刷新時点）、`stable-20261007`（旧v1時代の安定復元ポイント）
+  * 優先フォールバック順: **`gemini-4-hydrogen` → `gemini-3.8-flash` → `gemini-3.5-flash-lite`**（有料専用モデルは誤課金防止のため除外）。
+* **復元・保存タグ（財産アーカイブ）**:
+  * **`archive-v3-skeptic-complete`**（コミット `48e15e6`：100銘柄多段スキャン・Skeptic検証基盤・実戦通信簿・Phase 3 Risk Gate 完了時点の永久保存ポイント）
+  * `stable-20261228`（v2刷新時点）、`stable-20261007`（旧v1安定時点）
+* **抽出済みワークスペーススキル**:
+  * `d:\workplace\.agents\skills\quant_strategy_skeptic\SKILL.md`（定量バックテスト設計・未来リーク反証・戦略シンプル化の体系化スキル）
 
 ---
 
-## 2. モジュール構成と現行v2仕様
+## 2. 現行v4 モジュール＆設定ファイル構成
 
-| ファイル | 役割・現行仕様 |
+### 外部記憶・設定ファイル（SSOT・ユーザー編集可能）
+| ファイル | 役割 |
 | :--- | :--- |
-| `main.py` | 日次バッチ本体。未処理営業日の自動判定・過去日バックフィル・完全性ガード・ダッシュボード生成・メール本文組み立て（冒頭3秒結論、一推し二視点審査、過去答え合わせ通信簿、見守り銘柄、監視銘柄全件分析）。**Phase 3（案A）対応済み**：日経平均200日線割れ時は件名へ `【⚠️地合い警戒・観察専用】` タグを強制付与し、`GO` 表記を二重防御で遮断＋A群全体への警告ブロックを挿入。 |
-| `scanner.py` | 東証プライム100銘柄スキャン。A群厳格ルール v2（`押し目拾い型` / `強い上昇の一時押し目(HOLY_GRAIL)` / `底打ち確認型`、出来高倍率・RSI過熱除外・20日高値更新除外・直近10日高値からの押し目幅>=2%・R/R>=1.2・ダマシ除外）。`scan_a[0]`（一推し1銘柄）に対し二視点AI審査を実行。**Phase 3（案A）対応済み**：`apply_risk_gate` により日経平均200日線割れ時は `market_info["risk_gate_mode"] = "CAUTION_OBSERVE_ONLY"` を設定し、`scan_a[0]` の `ai_verdict` 上限を Pure Python コードで強制 `WAIT` キャップ（`GO` 禁止、`SKIP` は維持）＆全A群へフラグ付与。 |
-| `risk_reward.py` | ローソク足ダマシ判定（当日陰線・上ヒゲ率40%以上・実体比1.5倍超かつ上ヒゲ率35%以上を除外）およびハイブリッドSL/TP算出（`ATR14×2.5` と10日スイング安値のうちゆとり側を採用し **5.0%〜10.0%** でガード、TPは60/120日高値またはR/R 1:2プロジェクション）。 |
-| `technical_calc.py` | Wilder式 RSI(14)・ADX(14)・+DI/-DI・20日EMA・MACD・BB・`HOLY_GRAIL`（20日EMA押し目反発）・N字ロールリバーサル判定。 |
-| `watcher.py` | `watchlist.json`（未存在時はデフォルト12銘柄）の日次テクニカル追跡・ニュース取得・AIコメント生成。 |
-| `portfolio_tracker.py` | `tracking_portfolio.json` の見守り銘柄について推奨日からの騰落率・値幅・10銘柄超過時の見直し候補を算出。 |
-| `audit_tracker.py` | **過去推奨の自動答え合わせ・成績通信簿（Phase 2 強化済み）**。未来リーク防止付きで5/10/20営業日後成績および新ロジック期（`2026-12-28`〜）分離集計を算出。従来の終値基準に加え、**翌朝始値（Next Open）基準・往復0.30%コスト控除後リターン、同期間日経平均比（超過リターン）、SL/TP確定後リターン（ギャップダウン始値約定込）、東証休場日ゴースト行除外、株式分割・併合スケール自動整合ガード**を搭載。 |
-| `report_generator.py` | `public/index.html` / `report.json` / `history/*.json` 生成（Phase 2・3 強化済み）。`lightweight-charts@4.1.1` チャート上に **SL（赤破線）／TP（緑破線）の水平ラインおよび凡例**を描画（`autoscaleInfoProvider` 潰れ防止付き）。日経平均200日線割れ時はA群全体の上部に「⚠️ 地合い警戒：新規買い控え・観察専用モード」の赤枠警告バナーを強制表示。 |
-| `skeptic_validator.py` | **本番非影響の独立オフラインSkeptic検証エンジン（Phase 1＋仮説検証スイート）**。Python標準ライブラリのみで100銘柄×約10年CSVを検証。ゴースト行除去、Next Open、前提崩れ見送り、往復コスト（30bps/20bps）、ギャップダウンSL約定、共通カレンダー70/30 IS/OOS＋境界パージ、同時保有5枠MTM最大DD、日経平均超過リターン、Newey-West日次補正t値、本番履歴数値突合、デフォルトREJECTゲートを搭載。 |
+| `watchlist.json` | マイ監視銘柄 **9社**（トヨタ自動車、ソニーG、みずほFg、三菱UFJ Fg、東京エレクトロン、NTT、三菱商事、任天堂、ディスコ ※9984/6861/4063除外済み）。ユーザーデータ不可侵。 |
+| `physical_ai_watchlist.json` | フィジカルAI注目企業 **6社**（ファナック6954、安川電機6506、ハーモニック・ドライブ6324、ナブテスコ6268、川崎重工7012、村田製作所6981）＋立ち位置メタ情報。 |
+| `trusted_sources.json` | 信頼できる発信者・公開ソースリスト（中島聡氏YouTube/ニュース、ものづくり太郎氏YouTube、フィジカルAI業界ニュース）。有料ペイウォール内は自動取得しない境界を厳守。 |
+| `tracking_portfolio.json` | 見守りポートフォリオ（ユーザーデータ不可侵・温存）。 |
+
+### v4 コアモジュール
+| ファイル | 役割 |
+| :--- | :--- |
+| `market_pulse.py` | **市場温度計・先行指標・セクター4分野・情勢見通し・音声台本**。CNN Fear & Greed 取得試行（ブロック時はVIX・200日線乖離・20日騰落の独自合成0〜100へ自動フォールバック）、日経平均＋S&P500・VIX・ドル円・**米国先行指標（NVDA/TSLA）**、日本株**セクターローテーション4分野（24社・オンライン差分同期＆日付混在防止付き）**、AI情勢見通し、およびブラウザ読み上げ用クリーン日本語台本を生成。 |
+| `trusted_curator.py` | `trusted_sources.json` からYouTube公式RSS（`@handle` 動的ID解決対応）・Google News公開RSSを標準ライブラリ完結で安全収集し、AIでフィジカルAIトレンド3行要約を生成。 |
+| `simple_analyzer.py` | フィジカルAI 6社＋マイ監視 9社について **王道チャート4サイン（①200日線上下 ②中期25×75＆長期50×200 GC/DC ③ダブルトップ ④ダブルボトム）**＋企業ニュース＋平易な解説を生成。`math.isfinite` ガード・東証営業日ゴースト行除外・相対進捗率ベースのW底/W天井判定を搭載。 |
+| `cockpit_generator.py` | 常時ディスプレイ表示対応 **コックピット型ダッシュボード（`public/index.html`）** 生成。Fear & Greed半円SVGメーター、セクター4分野切替横棒グラフ（1週/1か月/3か月）、NVDA/TSLA先行指標、**Web Speech API 音声ブリーフィング（Microsoft Edge 日本語音声 `Nanami`/`Keita` 優先自動選択・再生/一時停止/停止/話速調整）**、30分自動リロードトグル、王道4サインチャート（`lightweight-charts@4.1.1`）を搭載。 |
+| `main.py` | 日次バッチ本体。営業日・休場日ガード（`market_calendar.py`）ののち、デフォルトで v4 コックピットパイプライン（配信前データ完全性ガード `check_cockpit_completeness` 付き）を実行し、ダッシュボード生成・シンプル4部構成メール配信を行う。 |
+
+### 保存・温存されている基盤＆v2/v3財産資産（非破壊）
+- **共通基盤**: `market_calendar.py`, `price_store.py`, `ai_analyzer.py`, `news_fetcher.py`, `portfolio_tracker.py`
+- **v2/v3定量検証・スキャン財産（削除せず温存）**: `scanner.py`, `risk_reward.py`, `technical_calc.py`, `watcher.py`, `audit_tracker.py`, `report_generator.py`, `skeptic_validator.py`, `docs/trials.csv`, `docs/skeptic_validation_and_v3_plan.md`
 
 ---
 
-## 3. 進化の履歴（主要マイルストーン）
+## 3. 今後の発展ステップ（ロードマップ）
 
-1. **2026-10-07〜10-08（v1安定化＆リスク管理導入）**: 休場日・重複配信ガード確立、`risk_reward.py`（SL/TP/R/R・ダマシ除外）新設、AIプロンプト統合。
-2. **2026-10-20（データ基盤刷新）**: `market_calendar.py`（日経平均ベース営業日判定）と `price_store.py`（10年分ローカル永続保存＋Yahoo!日本日次差分積み重ね）を新設。
-3. **2026-12-28（v2刷新：コミット `e29823c`, `abd7833`）**:
-   * Yahoo!日本ブロック時の `yfinance` 自動フォールバックと配信前データ完全性ガードを追加。
-   * 推奨ロジック厳格化 v2、二視点AI審査（強気 vs 慎重）、自動答え合わせ通信簿（`audit_tracker.py`）、見守りポートフォリオ（`portfolio_tracker.py`）、無料枠最新モデルフォールバック（`gemini-4-hydrogen` 等）を導入。
-4. **2026-12-28〜12-29（Phase 1〜3 完了）**:
-   * **Phase 1**: `docs/skeptic_validation_and_v3_plan.md` 策定、`skeptic_validator.py` 構築、`docs/trials.csv` にベースライン `T000a〜e` および改善仮説 `T001〜T015`（＋20bps感度分析）を全記録。
-   * **Phase 2**: `audit_tracker.py` への翌朝始値・往復コスト・日経平均比・SL/TP確定後リターン併記（および6861キーエンス等の株式分割価格整合ガード追加）、`report_generator.py` チャートへの SL/TP 水平ライン追加（`autoscaleInfoProvider` 潰れ防止付き）、本書最新化を完了。
-   * **Phase 3**: `T006` 実証結果に基づき案B（ハード遮断）を却下し、**案A（Plain-code Risk Gate：日経平均200日線割れ時の `ai_verdict` 強制 `WAIT` キャップ＋A群全体への警告バナー・メール件名タグ付与）**を `scanner.py` / `main.py` / `report_generator.py` へ実装完了。
+1. **初回オンライン実稼働の確認（GitHub Actions `workflow_dispatch`）**:
+   - 新規追加の `6324`（ハーモニック・ドライブ）・`6268`（ナブテスコ）は初回実行時に `price_store.py` が自動で10年分CSVを取得・永続化する。
+   - 実ブラウザ（Microsoft Edge 推奨）で `public/index.html` を開き、Fear & Greed メーター・セクター4分野グラフ・**「▶ 音声で聴く」ボタン**の実動作を確認する。
+2. **ローカル・リアルタイム対話環境への進化（将来構想）**:
+   - 常時ディスプレイ表示に加え、ローカル軽量サーバーでの場中自動更新＋音声対話（ブラウザ音声入力／Gemini Live API 等、無料枠・課金条件は事前確認）へ発展可能。
+3. **関連スキルの追随**:
+   - `.agents/skills/stock_advisor/SKILL.md` を、v4 コックピットの `report.json`（市場温度計・セクター4分野・フィジカルAI6社・マイ監視9社）も読める形へ必要に応じてアップデートする。
 
 ---
 
-## 4. オフラインSkeptic検証（T000〜T015）の主要知見
+## 4. 保守・運用ガイドライン
 
-詳細は `docs/trials.csv` および `docs/skeptic_validation_and_v3_plan.md` を参照。純テクニカルA群の10年検証（IS: `2017-08-10..2024-03-06` / OOS: `2024-03-07..2026-12-28`、往復30bps標準）で以下の一次データ知見が得られた：
-
-* **現行v2ベースライン（`T000a`）は REJECT**: IS -0.100% / OOS +1.352%（PF 1.46, MTM最大DD -17.93%, 日経比 -0.130%, NW日次t = 0.75）。`HOLY_GRAIL` のみがアルファ源（OOS日経比 +0.402%）で、`REVERSAL`（OOS日経比 -1.444%）が明確な足枷。
-* **最有力改善（SLあり系）：`T008`（`HOLY_GRAIL` 単体 ＋ SLワイド化 ATR×3.0 / 7〜12%）**: IS +0.414% / OOS +1.868%（PF 1.61, **MTM最大DD -16.80%（全試行最浅）**, 日経比 +0.607%, 通常t = 2.90）。5/6ゲート突破、未達は NW日次t = 1.37 < 2.0 のみ。
-* **全ゲートPASS（SLなし対照）：`T015`（`HOLY_GRAIL` 単体 ＋ 20日固定保有）**: IS +0.744%（IS日経比 +0.084%, IS NW日次t = +1.21）/ OOS +2.563%（勝率 64.6%, PF 2.00, 日経比 +0.593%, 通常t = 3.89, **NW日次t = 2.11**）で全6ゲート通過。ただし MTM最大DD は -21.96% となるため、実戦導入時は `T008`（DD -16.80%）との折衷設計が論点。
-  * **多重比較バイアス（Data Snooping）に関する留意点**: 全22試行を同一OOS期間（2024-03〜2026-12、日本株強気相場）で探索し、`T015` の1本のみが NW日次t = 2.11 で単発基準を通過した形であり、15仮説の多重比較（Bonferroni 補正目安 t ≈ 2.93）には達していない。したがって `T015` であっても過信せず、本番反映前に今後の新ロジック期フォワード実測と併せて慎重に判断すること。
-* **明確に棄却された仮説（重要な反証）**:
-  * **地合いハード遮断（`T006` / 日経平均200日線上限定＝Phase 3 案B）**: OOS平均 +0.883%・PF 1.30・日経比 -0.224%・NW日次t = 0.17 へ全指標悪化。→ **Phase 3（柱④）では案Bを却下し、案A（ソフト制御：注意喚起＋WAIT上限キャップ）を採る根拠が確定**。
-  * **TP撤廃（`T013`, `T014`）**: TPあり（`T008`, `T002`）にリターン・PF・DDすべてで劣後。TP設計自体は有効であり、ボトルネックは狭いSLによるノイズ刈り。
-  * **出来高降順の1日1銘柄集中（`T011`, `T012`）**: 日次クロスセクション選定では `T011`（HOLY_GRAIL優先：OOS +0.600%, PF 1.19, 日経比 -0.155%, NW日次t = 0.98）が `T012`（現行REVERSAL優先：OOS +0.510%, PF 1.16, 日経比 -0.305%, NW日次t = 0.82）をやや上回るものの、いずれも分散保有（`T008`: +1.868%, PF 1.61）に大きく劣後。過大な出来高スパイク銘柄を1位にする現行ソート順（`scanner.py` `_rank_scan_a`）の見直し余地を示唆。
-
----
-
-## 5. 次期開発ロードマップ（Phase 4 以降）
-
-1. **Phase 4（v3 シグナル＆ランキング刷新の検討・承認）**:
-   * 本番 `scanner.py` / `risk_reward.py` の売買条件変更は、サトシさんの判断・承認を得てから着手する。
-   * 論点: ① `REVERSAL` の本命A群からの除外または短期別枠化、② `HOLY_GRAIL` 最優先化と「出来高降順ソート」の代替ランキング検証、③ SL幅（`T008` 7〜12% vs `T015` 20日保有の折衷）の決定、④ `scanner.py` と `skeptic_validator.py` の判定ロジック共通モジュール抽出。
-2. **継続運用（Coach 教訓蓄積）**:
-   * 新ロジック期（`2026-12-28`〜）の `audit_tracker.py` 実戦通信簿（翌朝始値・日経比・SL/TP確定後）を観察し、⚠️撤退割れ案件の要因を `docs/coach_lessons.md` へ蓄積する。
-
----
-
-## 6. 開発・保守ガイドライン
-
-1. **完全無料枠の維持**: Gemini API は無料枠モデル（`ai_analyzer.py` の `DEFAULT_FREE_MODELS`）のみを使用し、従量課金リスクのある変更は事前承認を必須とする。
-2. **Skeptic検証先行と台帳記録**: ロジック・フィルターを変更する際は、まず `skeptic_validator.py` でオフライン検証を行い、採用・却下を問わず `docs/trials.csv` へ全記録する。
-3. **三段階安全弁と改行コード注意**: 本番コード改修は `scratch → sandbox実機検証 → 本番` の順で進め、完了前に独立Skeptic監査を通す。なお `report_generator.py` には `\r\r\n`（CR二重化）が残存しているため、編集時は Git diff の肥大化を避ける最小差分パッチを徹底すること。
-4. **本番一致確認コマンド**:
-   * ベースライン＆本番一致検証: `python skeptic_validator.py --cost-bps 30`
-   * 改善仮説スイート一括検証: `python skeptic_validator.py --run-experiments --cost-bps 30`
+1. **完全無料枠の維持**: Gemini API は無料枠モデル（`ai_analyzer.py` の `DEFAULT_FREE_MODELS`）のみを使用し、有料APIや有料データ導入時は必ず事前承認を得る。
+2. **ユーザーデータ不可侵**: `watchlist.json`, `physical_ai_watchlist.json`, `trusted_sources.json`, `tracking_portfolio.json`, `data/prices/*.csv`, `public/history/*.json` は明示指示なしに削除・初期化しない。
+3. **定量検証が必要になった場合**: `quant_strategy_skeptic` スキルおよび保存済みの `skeptic_validator.py`・`docs/trials.csv` を参照し、デフォルト REJECT 基準で検証すること。

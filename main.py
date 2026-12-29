@@ -19,6 +19,14 @@ from audit_tracker import (
     format_audit_email_section,
     format_audit_one_liner,
 )
+from market_pulse import collect_market_pulse, build_voice_briefing_script, load_nikkei_summary
+from trusted_curator import collect_trusted_feed
+from simple_analyzer import (
+    load_watch_config,
+    load_physical_ai_config,
+    analyze_stock_group,
+)
+from cockpit_generator import generate_cockpit_dashboard
 
 # 日本時間のタイムゾーン設定
 JST = timezone(timedelta(hours=9))
@@ -585,11 +593,270 @@ def check_data_completeness(watch_results, scan_results, target_date):
     return (len(issues) == 0), issues, summary
 
 
+def check_cockpit_completeness(market_pulse, physical_ai_items, watch_items, target_date):
+    """
+    シンプルコックピット版（v4）の配信前データ完全性ガード。
+    日経平均欠損、または監視＋フィジカルAI合計の過半数がエラーなら不完全配信を中止する。
+    """
+    issues = []
+    summary = []
+
+    nk = (market_pulse or {}).get("nikkei") or {}
+    if not nk.get("ok") or not nk.get("close"):
+        issues.append(f"日経平均の当日データ取得失敗（対象日: {target_date}）")
+        summary.append("・日経平均：取得失敗")
+    elif target_date and nk.get("date") != target_date:
+        issues.append(f"日経平均の対象日未反映（期待: {target_date} / 実際: {nk.get('date')}）")
+        summary.append(f"・日経平均：対象日未反映（最新 {nk.get('date')}）")
+    else:
+        summary.append(f"・日経平均：取得成功（終値 {nk.get('close'):,}円）")
+
+    all_items = list(physical_ai_items or []) + list(watch_items or [])
+    total = len(all_items)
+    if total > 0:
+        errs = [x for x in all_items if x.get("error")]
+        ok_cnt = total - len(errs)
+        summary.append(f"・監視＋フィジカルAI銘柄：成功 {ok_cnt}/{total}社（エラー {len(errs)}社）")
+        if ok_cnt == 0 or (len(errs) / total) >= 0.5:
+            sample = "、".join(f"{x.get('code')}({x.get('error_msg', 'エラー')})" for x in errs[:3])
+            issues.append(f"対象銘柄の過半数が取得失敗（失敗 {len(errs)}/{total}社 / 例: {sample}）")
+
+    return (len(issues) == 0), issues, summary
+
+
+def build_cockpit_email_subject(market_pulse, target_latest_date):
+    """コックピット版（v4）の件名を生成する（市場温度計＋地合い警戒を3秒判別）。"""
+    short_date = target_latest_date[5:].replace("-", "/") if len(target_latest_date) >= 10 else target_latest_date
+    fg = (market_pulse or {}).get("fear_greed") or {}
+    nk = (market_pulse or {}).get("nikkei") or {}
+    score = fg.get("score", 50)
+    label = fg.get("label_ja", "中立")
+    is_caution = (market_pulse or {}).get("risk_gate_mode") == "CAUTION_OBSERVE_ONLY" or (nk.get("is_above_ma200") is False)
+    if is_caution:
+        return f"【⚠️地合い警戒｜温度計{score:.0f}({label})】マーケット＆フィジカルAI通信 [{short_date}]"
+    return f"【🌡️温度計{score:.0f}({label})】マーケット＆フィジカルAI通信 [{short_date}]"
+
+
+def _format_simple_stock_line(item, show_category=False):
+    if item.get("error"):
+        return f"・{item.get('code')} {item.get('name')}：{item.get('error_msg', 'データ取得待ち')}"
+    diff = item.get("price_diff", 0)
+    sign = "+" if diff > 0 else ""
+    cat = f" [{item['category']}]" if (show_category and item.get("category")) else ""
+    ma_d = item.get("ma200_diff_pct")
+    ma_s = f"{item.get('position', '')}({ma_d:+.1f}%)" if ma_d is not None else item.get("position", "")
+    sigs = item.get("simple_signals") or []
+    sig_str = " ／ ".join(sigs) if sigs else "大きな転換サインなし"
+    lines = [
+        f"・{item['code']} {item['name']}{cat}：{item['price']:,}円（{sign}{diff:,}円 / {item.get('price_diff_pct', 0.0):+.1f}% ｜ {ma_s}）",
+        f"  王道サイン：{sig_str}",
+    ]
+    if item.get("ai_comment"):
+        lines.append(f"  解説：{item['ai_comment']}")
+    news_list = item.get("news") or []
+    if news_list:
+        title = str(news_list[0].get("title", "")).strip()
+        if len(title) > 72:
+            title = title[:72] + "…"
+        if title:
+            lines.append(f"  ニュース：{title}")
+    return "\n".join(lines)
+
+
+def build_cockpit_email_body(
+    market_pulse,
+    trusted_feed,
+    physical_ai_items,
+    watch_items,
+    target_latest_date,
+    unprocessed_dates,
+    today_str,
+    pages_url="",
+):
+    """シンプル4部構成（市場温度計＆セクター4分野／信頼発信者／フィジカルAI6社／マイ監視9社）のメール本文を生成。"""
+    nk = (market_pulse or {}).get("nikkei") or {}
+    fg = (market_pulse or {}).get("fear_greed") or {}
+    gl = (market_pulse or {}).get("global") or {}
+    sr = (market_pulse or {}).get("sector_rotation") or {}
+    is_caution = (market_pulse or {}).get("risk_gate_mode") == "CAUTION_OBSERVE_ONLY" or (nk.get("is_above_ma200") is False)
+
+    lines = []
+    if today_str > target_latest_date:
+        lines.append(f"（※遅延実行により日をまたぎましたが、{target_latest_date} 終値確定データでお届けします）\n")
+    if len(unprocessed_dates) > 1:
+        lines.append(f"（※過去営業日 {', '.join(unprocessed_dates[:-1])} の株価CSVも蓄積済み／レポート・履歴JSONは最新営業日分をお届けします）\n")
+
+    if is_caution:
+        lines.append("【⚠️ 地合い警戒：日経平均200日線割れ】")
+        lines.append("長期トレンド下向き局面のため、無理な買いは控え、市場温度計と底打ち確認（ダブルボトム等）を優先してください。\n")
+
+    # 1. 市場温度計・先行指標・セクターローテーション4分野
+    nk_sign = "+" if nk.get("diff", 0) > 0 else ""
+    lines.append(f"【🌡️ 今日の市場温度計 ＆ 先行指標（{target_latest_date} 終値）】")
+    lines.append(f"・Fear & Greed 温度計：{fg.get('score', 50):.0f}/100（{fg.get('label_ja', '中立')}） [{fg.get('source', '')}]")
+    lines.append(f"・日経平均：{nk.get('close', 0):,}円（{nk_sign}{nk.get('diff', 0):,}円 / {nk.get('diff_pct', 0.0):+.2f}%）｜ {nk.get('status_text', '')}")
+
+    macro_parts = []
+    for k, lbl, suf in (("sp500", "S&P500", ""), ("vix", "VIX", ""), ("usdjpy", "ドル円", "円")):
+        d = gl.get(k) or {}
+        if d.get("ok"):
+            macro_parts.append(f"{lbl} {d['price']:,.2f}{suf}({d['diff_pct']:+.1f}%)")
+    if macro_parts:
+        lines.append("・世界指標：" + " ／ ".join(macro_parts))
+
+    for k, lbl in (("nvda", "🇺🇸 NVIDIA(NVDA)"), ("tsla", "🇺🇸 Tesla(TSLA)")):
+        d = gl.get(k) or {}
+        if d.get("ok"):
+            hl = f" / {d['headline'][:48]}…" if d.get("headline") else ""
+            lines.append(f"・{lbl}：${d['price']:,.2f}（{d['diff_pct']:+.1f}% ｜ {d.get('movement_note', '')}）{hl}")
+    lines.append("")
+
+    lines.append("【🔄 セクターローテーション 4分野（1週 / 1か月 / 3か月）】")
+    for s in (sr.get("sectors") or []):
+        lines.append(
+            f"・{s['icon']} {s['name']}：1週 {s['ret_5d']:+.1f}% ／ 1か月 {s['ret_20d']:+.1f}% ／ 3か月 {s['ret_60d']:+.1f}%（200日線上 {s['above_ma200_ratio_text']}）"
+        )
+    if sr.get("flow_summary"):
+        lines.append(f"→ {sr['flow_summary']}")
+    lines.append("")
+
+    # 情勢と見通し
+    if market_pulse.get("outlook_text"):
+        lines.append("【🌍 最近の情勢と見通し】")
+        lines.append(market_pulse["outlook_text"])
+        lines.append("")
+
+    # 2. 信頼できる発信者 ＆ フィジカルAIトレンド
+    if trusted_feed:
+        lines.append("【🧠 信頼できる発信者 ＆ フィジカルAIトレンド】")
+        if trusted_feed.get("trend_summary"):
+            lines.append(trusted_feed["trend_summary"])
+        for c in (trusted_feed.get("curators") or []):
+            top_items = (c.get("items") or [])[:2]
+            if top_items:
+                lines.append(f"■ {c['name']}")
+                for it in top_items:
+                    lines.append(f"  ・{it['title']}")
+        lines.append("")
+
+    # 3. フィジカルAI 注目企業（6社）
+    if physical_ai_items:
+        lines.append(f"【🤖 フィジカルAI 注目企業（{len(physical_ai_items)}社・王道4サイン）】")
+        lines.append("\n\n".join(_format_simple_stock_line(x, show_category=True) for x in physical_ai_items))
+        lines.append("")
+
+    # 4. マイ監視銘柄（9社）
+    if watch_items:
+        lines.append(f"【📋 マイ監視銘柄（{len(watch_items)}社・王道4サイン）】")
+        lines.append("\n\n".join(_format_simple_stock_line(x, show_category=False) for x in watch_items))
+        lines.append("")
+
+    if pages_url:
+        lines.append(f"🛰️ 常時表示コックピット（Fear & Greedメーター・グラフ・音声ブリーフィング）：\n{pages_url}\n")
+
+    return "\n".join(lines)
+
+
+def run_cockpit_v4_pipeline(target_latest_date, unprocessed_dates, today_str, gemini_api_key, pages_url):
+    """シンプル・コックピット版（v4）の日次本番処理を実行する。"""
+    print(f"\n🛰️ [Cockpit v4] 最新営業日 {target_latest_date} のシンプル分析を開始...")
+
+    print("📅 日経平均CSVを最新化し、東証営業日カレンダーを確定中...")
+    nikkei_summary = load_nikkei_summary(target_date=target_latest_date, fetch_online=True)
+    trading_dates_set = nikkei_summary.get("trading_dates_set") or None
+
+    print("🧠 信頼できる発信者・フィジカルAIトレンドを収集中...")
+    trusted_feed = collect_trusted_feed(fetch_online=True, api_key=gemini_api_key)
+
+    print("🤖 フィジカルAI注目企業（6社）を分析中...")
+    physical_ai_items = analyze_stock_group(
+        load_physical_ai_config(),
+        target_date=target_latest_date,
+        fetch_online=True,
+        api_key=gemini_api_key,
+        trading_dates_set=trading_dates_set,
+    )
+
+    print("📋 マイ監視銘柄（9社）を分析中...")
+    watch_items = analyze_stock_group(
+        load_watch_config(),
+        target_date=target_latest_date,
+        fetch_online=True,
+        api_key=gemini_api_key,
+        trading_dates_set=trading_dates_set,
+    )
+
+    print("🌡️ 市場温度計・先行指標（NVDA/TSLA）・セクター4分野（24社更新込）を集計中...")
+    market_pulse = collect_market_pulse(
+        target_date=target_latest_date,
+        fetch_online=True,
+        trusted_feed=trusted_feed,
+        api_key=gemini_api_key,
+        nikkei_summary=nikkei_summary,
+    )
+
+    # 🛡️ 配信前データ完全性ガード
+    is_ok, issues, summary = check_cockpit_completeness(
+        market_pulse=market_pulse,
+        physical_ai_items=physical_ai_items,
+        watch_items=watch_items,
+        target_date=target_latest_date,
+    )
+    if not is_ok:
+        print(f"🚨 [ABORT] データ取得不全を検知したため配信・履歴保存を中止します ({target_latest_date}):")
+        for msg in issues:
+            print(f"   - {msg}")
+        alert_subject = f"⚠️【取得異常・配信中止】株価データ取得不全のためレポート中止 [{target_latest_date}]"
+        alert_body = (
+            f"本日対象（{target_latest_date} 終値）の株価データ取得で異常を検知したため中止しました。\n\n"
+            + "【検知された異常】\n" + "\n".join(f"・{m}" for m in issues)
+            + "\n\n【取得状況サマリー】\n" + "\n".join(summary)
+            + f"\n・実行時刻（JST）：{datetime.now(JST).strftime('%Y-%m-%d %H:%M')}\n"
+        )
+        send_email(alert_body, subject=alert_subject)
+        sys.exit(1)
+
+    voice_script = build_voice_briefing_script(
+        market_pulse,
+        trusted_feed=trusted_feed,
+        physical_ai_items=physical_ai_items,
+        watch_items=watch_items,
+    )
+
+    print("📊 コックピット型ダッシュボードを生成中...")
+    generate_cockpit_dashboard(
+        market_pulse=market_pulse,
+        trusted_feed=trusted_feed,
+        physical_ai_items=physical_ai_items,
+        watch_items=watch_items,
+        voice_script=voice_script,
+        data_date=target_latest_date,
+        output_dir="public",
+    )
+    print(f"✅ コックピット生成完了: public/index.html (基準日: {target_latest_date})")
+
+    print("📧 シンプル版メールを配信準備中...")
+    body = build_cockpit_email_body(
+        market_pulse=market_pulse,
+        trusted_feed=trusted_feed,
+        physical_ai_items=physical_ai_items,
+        watch_items=watch_items,
+        target_latest_date=target_latest_date,
+        unprocessed_dates=unprocessed_dates,
+        today_str=today_str,
+        pages_url=pages_url,
+    )
+    subject = build_cockpit_email_subject(market_pulse, target_latest_date)
+    send_email(body, subject=subject)
+    print("🎉 [SUCCESS] コックピット版（v4）の全処理が完了しました！")
+
+
 def main():
     today_str = datetime.now(JST).strftime('%Y-%m-%d')
     gemini_api_key = load_api_key()
     
     force_run = os.environ.get("FORCE_RUN", "").lower() in ["true", "1"] or ("--force" in sys.argv)
+    legacy_mode = os.environ.get("LEGACY_SCAN_MODE", "").lower() in ["true", "1"] or ("--legacy" in sys.argv)
     
     status = get_unprocessed_market_dates()
     unprocessed_dates = status["ready"]
@@ -627,9 +894,27 @@ def main():
         send_email(body, subject=subject)
         sys.exit(0)
 
-    print(f"🚀 [START] 株価分析システム 本番バッチ処理を開始します...")
+    print(f"🚀 [START] 株価分析システム 本番バッチ処理を開始します... ({'旧v2/v3スキャンモード' if legacy_mode else 'シンプルコックピットv4モード'})")
     print(f"📋 処理対象の未処理営業日: {unprocessed_dates}")
 
+    repo_path = os.environ.get("GITHUB_REPOSITORY", "satoshi0744/Stock-analysis-system")
+    username = repo_path.split('/')[0] if '/' in repo_path else ""
+    repo_name = repo_path.split('/')[1] if '/' in repo_path else ""
+    pages_url = f"https://{username}.github.io/{repo_name}/"
+
+    if not legacy_mode:
+        # 過去未処理営業日があればローカルCSVを先に最新化してから最新営業日コックピットを生成
+        target_latest_date = unprocessed_dates[-1]
+        run_cockpit_v4_pipeline(
+            target_latest_date=target_latest_date,
+            unprocessed_dates=unprocessed_dates,
+            today_str=today_str,
+            gemini_api_key=gemini_api_key,
+            pages_url=pages_url,
+        )
+        return
+
+    # === 以下、旧v2/v3スキャンモード（LEGACY_SCAN_MODE=1 / --legacy 時のみ稼働・財産として完全温存） ===
     # 1. 過去の未処理営業日がある場合は順次バックフィル（履歴JSONのみ生成）
     if len(unprocessed_dates) > 1:
         for past_date in unprocessed_dates[:-1]:

@@ -1,0 +1,846 @@
+"""
+常時ディスプレイ表示・音声ブリーフィング対応 コックピット型シンプルダッシュボード生成モジュール（v4）。
+
+特徴:
+- 既存の report_generator.py（旧v2/v3資産）を一切破壊せず独立稼働。
+- 上部コックピット3連パネル:
+    1. Fear & Greed Index 半円メーターグラフ（完全無料・インラインSVG）
+    2. セクターローテーション 4分野グラフ（1週/1か月/3か月切替横棒グラフ＋資金シフト自動判定）
+    3. 主要指数・米国フィジカルAI先行指標（NVDA/TSLA）＆ Web Speech API 音声ブリーフィング操作盤
+- 信頼できる発信者（中島聡氏・ものづくり太郎氏・業界ニュース）パネル
+- フィジカルAI注目企業（6社）＆ マイ監視銘柄（9社）の王道4サインカード＋ローソク足チャート
+- 履歴JSON（public/history/YYYY-MM-DD.json, public/report.json）は既存キー（data_date, watch_data）を保持。
+"""
+import html as html_lib
+import json
+import math
+import os
+from datetime import datetime, timedelta, timezone
+
+JST = timezone(timedelta(hours=9))
+
+
+def _esc(val):
+    return html_lib.escape(str(val if val is not None else ""), quote=True)
+
+
+def _safe_href(url):
+    u = str(url or "").strip()
+    if u.startswith("https://") or u.startswith("http://"):
+        return _esc(u)
+    return "#"
+
+
+def _build_fear_greed_svg(score, label_ja, color):
+    """0〜100 の Fear & Greed Index を直感的な半円メーターグラフ（インラインSVG）として描画する。"""
+    try:
+        s = max(0.0, min(100.0, float(score)))
+    except (TypeError, ValueError):
+        s = 50.0
+
+    # 半円ゲージ（中心 140, 125 / 半径 92 / 180度=左端0 -> 0度=右端100）
+    cx, cy, r = 140.0, 125.0, 92.0
+
+    def _pt(pct, rad=r):
+        ang = math.radians(180.0 - (pct / 100.0) * 180.0)
+        return cx + rad * math.cos(ang), cy - rad * math.sin(ang)
+
+    def _arc(p1, p2, stroke_col):
+        x1, y1 = _pt(p1)
+        x2, y2 = _pt(p2)
+        return (
+            f'<path d="M {x1:.1f} {y1:.1f} A {r:.1f} {r:.1f} 0 0 1 {x2:.1f} {y2:.1f}" '
+            f'fill="none" stroke="{stroke_col}" stroke-width="18" stroke-linecap="butt" />'
+        )
+
+    segs = [
+        _arc(0, 25, "#ef5350"),    # 極度の恐怖
+        _arc(25, 45, "#ff8a65"),   # 恐怖
+        _arc(45, 55, "#ffd54f"),   # 中立
+        _arc(55, 75, "#81c784"),   # 強欲
+        _arc(75, 100, "#26a69a"),  # 極度の強欲
+    ]
+    nx, ny = _pt(s, rad=r - 12.0)
+
+    return f"""
+    <svg viewBox="0 0 280 158" style="width:100%; max-width:290px; display:block; margin:0 auto;" role="img" aria-label="Fear and Greed Index {s:.0f}">
+        {''.join(segs)}
+        <line x1="{cx:.1f}" y1="{cy:.1f}" x2="{nx:.1f}" y2="{ny:.1f}" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" />
+        <circle cx="{cx:.1f}" cy="{cy:.1f}" r="7" fill="#ffffff" stroke="#0d1117" stroke-width="2" />
+        <text x="26" y="146" fill="#ef9a9a" font-size="10" text-anchor="start">0 恐怖</text>
+        <text x="140" y="20" fill="#ffe082" font-size="10" text-anchor="middle">50 中立</text>
+        <text x="254" y="146" fill="#80cbc4" font-size="10" text-anchor="end">100 強欲</text>
+        <text x="140" y="106" fill="#ffffff" font-size="30" font-weight="bold" text-anchor="middle">{s:.0f}</text>
+        <text x="140" y="148" fill="{_esc(color)}" font-size="13" font-weight="bold" text-anchor="middle">{_esc(label_ja)}</text>
+    </svg>
+    """
+
+
+def _render_stock_card(item, prefix, is_physical_ai=False):
+    """王道4サイン＋企業ニュース＋シンプルチャートを備えた銘柄カードHTMLを生成する。"""
+    code = _esc(item.get("code", ""))
+    name = _esc(item.get("name", ""))
+    if item.get("error"):
+        return f"""
+        <div class="stock-card">
+            <div class="stock-head">
+                <div><span class="stock-code">{code}</span> <strong class="stock-name">{name}</strong></div>
+            </div>
+            <div style="color:#8b949e; font-size:0.88rem; margin-top:8px;">⚠️ {_esc(item.get('error_msg', 'データ取得待ち'))}</div>
+        </div>
+        """
+
+    price = item.get("price", 0)
+    diff = item.get("price_diff", 0)
+    diff_pct = item.get("price_diff_pct", 0.0)
+    diff_cls = "num-up" if diff > 0 else ("num-down" if diff < 0 else "num-even")
+    diff_sign = "+" if diff > 0 else ""
+
+    is_above = item.get("is_above_ma200")
+    pos_badge_cls = "b-up" if is_above is True else ("b-down" if is_above is False else "b-muted")
+    ma200_d = item.get("ma200_diff_pct")
+    ma200_txt = f"{item.get('position', '')} ({ma200_d:+.1f}%)" if ma200_d is not None else item.get("position", "")
+
+    mid_c = item.get("mid_cross") or {}
+    long_c = item.get("long_cross") or {}
+    ret_20d = item.get("ret_20d")
+    ret_20_txt = f"1か月 {ret_20d:+.1f}%" if ret_20d is not None else ""
+
+    cat_html = ""
+    if is_physical_ai and item.get("category"):
+        cat_html = f'<span class="badge b-theme">🤖 {_esc(item["category"])}</span>'
+
+    sig_badges = []
+    for s in (item.get("simple_signals") or []):
+        cls = "b-gc" if ("GC" in s or "ダブルボトム" in s) else "b-dc"
+        sig_badges.append(f'<span class="badge {cls}">{_esc(s)}</span>')
+    if not sig_badges:
+        sig_badges.append(
+            f'<span class="badge b-muted">中期(25×75): {_esc(mid_c.get("trend", "-"))} ／ 長期(50×200): {_esc(long_c.get("trend", "-"))}</span>'
+        )
+
+    news_html = ""
+    news_list = item.get("news") or []
+    if news_list:
+        li_items = "".join(
+            f'<li><a href="{_safe_href(n.get("link"))}" target="_blank" rel="noopener noreferrer">{_esc(n.get("title", ""))}</a></li>'
+            for n in news_list[:3]
+        )
+        news_html = f'<ul class="news-list">{li_items}</ul>'
+
+    ai_comment = _esc(item.get("ai_comment", ""))
+    comment_html = f'<div class="stock-comment">{ai_comment}</div>' if ai_comment else ""
+
+    chart_id = f"chart-{prefix}-{code}"
+    legend_id = f"legend-{prefix}-{code}"
+
+    return f"""
+    <div class="stock-card">
+        <div class="stock-head">
+            <div>
+                <span class="stock-code">{code}</span>
+                <strong class="stock-name">{name}</strong>
+                {cat_html}
+            </div>
+            <div style="text-align:right;">
+                <span class="stock-price">{price:,}円</span>
+                <span class="{diff_cls}">{diff_sign}{diff:,}円 ({diff_pct:+.1f}%)</span>
+            </div>
+        </div>
+        <div class="badge-row">
+            <span class="badge {pos_badge_cls}">{_esc(ma200_txt)}</span>
+            {''.join(sig_badges)}
+            {f'<span class="badge b-muted">{_esc(ret_20_txt)}</span>' if ret_20_txt else ''}
+        </div>
+        {comment_html}
+        <div class="chart-wrap">
+            <div id="{legend_id}" class="chart-legend"></div>
+            <div id="{chart_id}" class="chart-canvas"></div>
+        </div>
+        {news_html}
+        <div class="card-links">
+            <a href="https://finance.yahoo.co.jp/quote/{code}.T" target="_blank" rel="noopener noreferrer">📊 Yahoo株価</a>
+            <a href="https://finance.yahoo.co.jp/quote/{code}.T/news" target="_blank" rel="noopener noreferrer">📰 ニュース一覧</a>
+        </div>
+    </div>
+    """
+
+
+def generate_cockpit_dashboard(
+    market_pulse,
+    trusted_feed,
+    physical_ai_items,
+    watch_items,
+    voice_script="",
+    data_date=None,
+    output_dir="public",
+):
+    """
+    コックピット型シンプルダッシュボード（HTML）と履歴JSONを生成・保存する。
+    """
+    os.makedirs(output_dir, exist_ok=True)
+    history_dir = os.path.join(output_dir, "history")
+    os.makedirs(history_dir, exist_ok=True)
+
+    now = datetime.now(JST)
+    now_str = now.strftime("%Y/%m/%d %H:%M")
+    today_str = now.strftime("%Y-%m-%d")
+    actual_data_date = data_date or (market_pulse.get("data_date") or today_str)
+
+    # 履歴JSON（既存キー data_date / watch_data を維持しつつ v4 データを保存）
+    report_dict = {
+        "mode": "cockpit_v4",
+        "updated_at": now_str,
+        "date": today_str,
+        "data_date": actual_data_date,
+        "market_pulse": market_pulse,
+        "trusted_feed": trusted_feed,
+        "physical_ai_data": physical_ai_items,
+        "watch_data": watch_items,
+        "voice_script": voice_script,
+    }
+    with open(os.path.join(output_dir, "report.json"), "w", encoding="utf-8") as f:
+        json.dump(report_dict, f, ensure_ascii=False, indent=2)
+    with open(os.path.join(history_dir, f"{actual_data_date}.json"), "w", encoding="utf-8") as f:
+        json.dump(report_dict, f, ensure_ascii=False, indent=2)
+
+    fg = market_pulse.get("fear_greed") or {}
+    nk = market_pulse.get("nikkei") or {}
+    gl = market_pulse.get("global") or {}
+    sr = market_pulse.get("sector_rotation") or {}
+    m_news = market_pulse.get("macro_news") or []
+    is_caution = (market_pulse.get("risk_gate_mode") == "CAUTION_OBSERVE_ONLY") or (nk.get("is_above_ma200") is False)
+
+    fg_svg = _build_fear_greed_svg(fg.get("score", 50), fg.get("label_ja", "中立"), fg.get("color", "#ffd54f"))
+
+    caution_banner = ""
+    if is_caution:
+        caution_banner = """
+        <div class="caution-banner">
+            ⚠️ <strong>地合い警戒（日経平均 200日線割れ）</strong>：長期トレンド下向きの警戒局面です。無理な新規買いは控え、市場温度計と底打ちサイン（ダブルボトム等）の確認を優先してください。
+        </div>
+        """
+
+    # 主要指数・先行指標（NVDA/TSLA）ミニテーブル
+    def _idx_row(label, item_dict, suffix=""):
+        if not item_dict or not item_dict.get("ok"):
+            return f'<div class="idx-row"><span class="idx-name">{_esc(label)}</span><span class="num-even">取得待機</span></div>'
+        p = item_dict["price"]
+        dp = item_dict.get("diff_pct", 0.0)
+        cls = "num-up" if dp > 0 else ("num-down" if dp < 0 else "num-even")
+        p_fmt = f"{p:,.2f}{suffix}" if isinstance(p, float) and p < 10000 else f"{p:,.0f}{suffix}"
+        return f'<div class="idx-row"><span class="idx-name">{_esc(label)}</span><span><strong>{p_fmt}</strong> <span class="{cls}">({dp:+.1f}%)</span></span></div>'
+
+    nk_cls = "num-up" if nk.get("diff", 0) > 0 else ("num-down" if nk.get("diff", 0) < 0 else "num-even")
+    nk_sign = "+" if nk.get("diff", 0) > 0 else ""
+
+    def _leader_box(label, d):
+        if not d or not d.get("ok"):
+            return f'<div class="leader-box"><strong>{_esc(label)}</strong>：<span style="color:#8b949e;">次回オンライン実行時に更新</span></div>'
+        dp = d.get("diff_pct", 0.0)
+        cls = "num-up" if dp > 0 else ("num-down" if dp < 0 else "num-even")
+        hl = f'<div class="leader-hl">📰 {_esc(d["headline"])}</div>' if d.get("headline") else ""
+        return f"""
+        <div class="leader-box">
+            <div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px;">
+                <strong>{_esc(label)}</strong>
+                <span><strong>${d['price']:,.2f}</strong> <span class="{cls}">({dp:+.1f}%)</span></span>
+            </div>
+            <div class="leader-note">{_esc(d.get('movement_note', ''))}</div>
+            {hl}
+        </div>
+        """
+
+    outlook_lines = "".join(
+        f"<p>{_esc(ln)}</p>" for ln in (market_pulse.get("outlook_text") or "").splitlines() if ln.strip()
+    )
+    macro_news_html = ""
+    if m_news:
+        macro_news_html = (
+            '<div class="macro-news-wrap"><div class="sub-label">📰 最新マクロ見出し</div><ul class="news-list">'
+            + "".join(
+                f'<li><a href="{_safe_href(n.get("link"))}" target="_blank" rel="noopener noreferrer">{_esc(n.get("title", ""))}</a></li>'
+                for n in m_news[:4]
+            )
+            + "</ul></div>"
+        )
+
+    # 信頼できる発信者パネル
+    curator_cards = []
+    for c in ((trusted_feed or {}).get("curators") or []):
+        items_html = ""
+        if c.get("items"):
+            items_html = "<ul class='news-list'>" + "".join(
+                f'<li><a href="{_safe_href(it.get("link"))}" target="_blank" rel="noopener noreferrer">{_esc(it.get("title", ""))}</a>'
+                f' <span class="pub-tag">{_esc(it.get("source_label", ""))} {_esc(it.get("published", ""))}</span></li>'
+                for it in c["items"]
+            ) + "</ul>"
+        else:
+            items_html = '<div style="color:#8b949e; font-size:0.84rem; margin-top:6px;">新着トピック取得待機中</div>'
+        curator_cards.append(f"""
+        <div class="curator-card">
+            <div class="curator-name">{_esc(c.get('name', ''))}</div>
+            <div class="curator-role">{_esc(c.get('role', ''))}</div>
+            {items_html}
+        </div>
+        """)
+
+    trend_summary_html = "".join(
+        f"<p>{_esc(ln)}</p>" for ln in ((trusted_feed or {}).get("trend_summary") or "").splitlines() if ln.strip()
+    )
+
+    pai_cards_html = "".join(_render_stock_card(it, "pai", is_physical_ai=True) for it in (physical_ai_items or []))
+    watch_cards_html = "".join(_render_stock_card(it, "watch", is_physical_ai=False) for it in (watch_items or []))
+
+    def _sanitize_json_val(v):
+        if isinstance(v, float):
+            return v if math.isfinite(v) else None
+        if isinstance(v, dict):
+            return {k: _sanitize_json_val(val) for k, val in v.items()}
+        if isinstance(v, list):
+            return [_sanitize_json_val(x) for x in v]
+        return v
+
+    # Script 内 JSON は </script>, <!--, \u2028, \u2029, NaN による構文破壊を完全防御
+    def _safe_json(obj):
+        clean = _sanitize_json_val(obj)
+        s = json.dumps(clean, ensure_ascii=False, allow_nan=False)
+        return (
+            s.replace("</", "<\\/")
+            .replace("<!--", "<\\!--")
+            .replace("\u2028", "\\u2028")
+            .replace("\u2029", "\\u2029")
+        )
+
+    sectors_json = _safe_json(sr.get("sectors") or [])
+    pai_json = _safe_json(physical_ai_items or [])
+    watch_json = _safe_json(watch_items or [])
+    voice_json = _safe_json(voice_script or "")
+
+    html_doc = f"""<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Market Cockpit v4｜市場温度計＆フィジカルAI</title>
+    <script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
+    <style>
+        :root {{
+            --bg: #0d1117;
+            --panel: #161b22;
+            --panel-alt: #1c222b;
+            --border: #30363d;
+            --text: #e6edf3;
+            --muted: #8b949e;
+            --up: #69f0ae;
+            --down: #ff6b6b;
+            --accent: #58a6ff;
+            --gold: #ffd54f;
+        }}
+        * {{ box-sizing: border-box; }}
+        body {{
+            margin: 0; padding: 18px; background: var(--bg); color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+            line-height: 1.55;
+        }}
+        .container {{ max-width: 1440px; margin: 0 auto; }}
+        .topbar {{
+            display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+            border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 16px;
+        }}
+        .topbar h1 {{ margin: 0; font-size: 1.35rem; letter-spacing: 0.02em; }}
+        .topbar-meta {{ display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 0.85rem; color: var(--muted); }}
+        .btn {{
+            background: #21262d; color: var(--text); border: 1px solid var(--border);
+            padding: 6px 12px; border-radius: 6px; font-size: 0.84rem; font-weight: 600; cursor: pointer;
+        }}
+        .btn:hover {{ background: #30363d; }}
+        .btn-primary {{ background: #1f6feb; border-color: #388bfd; color: #fff; }}
+        .btn-primary:hover {{ background: #388bfd; }}
+        .btn-voice {{ background: linear-gradient(135deg, #238636, #2ea043); border-color: #3fb950; color: #fff; }}
+        .btn-voice:hover {{ filter: brightness(1.08); }}
+        .caution-banner {{
+            background: linear-gradient(145deg, #321316, #1c1113); border: 2px solid #f85149;
+            color: #ffdcd7; padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; font-size: 0.92rem;
+        }}
+        .cockpit-grid {{
+            display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 18px;
+        }}
+        .panel {{
+            background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px;
+        }}
+        .panel-title {{
+            font-size: 0.98rem; font-weight: 700; color: var(--accent); margin: 0 0 12px 0;
+            display: flex; justify-content: space-between; align-items: center; gap: 8px;
+        }}
+        .sub-note {{ font-size: 0.78rem; color: var(--muted); text-align: center; margin-top: 4px; }}
+        .tab-group {{ display: flex; gap: 4px; }}
+        .tab-btn {{
+            background: #21262d; color: var(--muted); border: 1px solid var(--border);
+            padding: 3px 9px; border-radius: 4px; font-size: 0.76rem; cursor: pointer; font-weight: 600;
+        }}
+        .tab-btn.active {{ background: #1f6feb; color: #fff; border-color: #388bfd; }}
+        .sector-row {{ margin-bottom: 11px; }}
+        .sector-top {{ display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 4px; }}
+        .bar-track {{
+            position: relative; height: 14px; background: #0d1117; border-radius: 7px;
+            border: 1px solid #262c36; overflow: hidden;
+        }}
+        .bar-zero {{ position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: #484f58; }}
+        .bar-fill {{ position: absolute; top: 1px; bottom: 1px; border-radius: 4px; transition: all 0.25s; }}
+        .sector-summary {{
+            margin-top: 10px; padding: 8px 10px; background: #0d1117; border-left: 3px solid var(--accent);
+            border-radius: 4px; font-size: 0.82rem; color: #c9d1d9;
+        }}
+        .nk-hero {{
+            background: #0d1117; border: 1px solid #262c36; border-radius: 8px; padding: 10px 12px; margin-bottom: 10px;
+        }}
+        .nk-price {{ font-size: 1.45rem; font-weight: 800; color: #fff; }}
+        .idx-row {{
+            display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.05);
+            font-size: 0.86rem;
+        }}
+        .idx-name {{ color: var(--muted); }}
+        .leader-grid {{ display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 10px; }}
+        .leader-box {{ background: #0d1117; border: 1px solid #262c36; border-radius: 6px; padding: 8px 10px; font-size: 0.84rem; }}
+        .leader-note {{ font-size: 0.76rem; color: #9ecbff; margin-top: 2px; }}
+        .leader-hl {{ font-size: 0.74rem; color: var(--muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
+        .voice-bar {{
+            margin-top: 12px; padding: 10px; background: linear-gradient(145deg, #13221a, #0d1512);
+            border: 1px solid #2ea043; border-radius: 8px;
+        }}
+        .voice-controls {{ display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }}
+        .voice-select {{
+            background: #0d1117; color: var(--text); border: 1px solid var(--border);
+            border-radius: 5px; padding: 4px 6px; font-size: 0.78rem; max-width: 170px;
+        }}
+        .two-col {{ display: grid; grid-template-columns: 1.1fr 1.4fr; gap: 16px; margin-bottom: 20px; }}
+        .outlook-body p {{ margin: 0 0 8px 0; font-size: 0.9rem; color: #d0d7de; }}
+        .sub-label {{ font-size: 0.8rem; font-weight: 700; color: var(--muted); margin: 10px 0 4px 0; }}
+        .curator-grid {{ display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 10px; }}
+        .curator-card {{ background: #0d1117; border: 1px solid #262c36; border-radius: 8px; padding: 10px 12px; }}
+        .curator-name {{ font-weight: 700; color: #fff; font-size: 0.9rem; }}
+        .curator-role {{ font-size: 0.75rem; color: var(--muted); margin-bottom: 6px; }}
+        .section-heading {{
+            font-size: 1.12rem; margin: 22px 0 12px 0; padding-left: 10px;
+            border-left: 4px solid var(--accent); color: #fff; display: flex; align-items: center; gap: 8px;
+        }}
+        .section-heading.theme {{ border-left-color: #ffd54f; color: #ffe082; }}
+        .stocks-grid {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }}
+        .stock-card {{
+            background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px;
+        }}
+        .stock-head {{ display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; }}
+        .stock-code {{ color: var(--accent); font-weight: 700; font-size: 0.92rem; margin-right: 4px; }}
+        .stock-name {{ font-size: 1.05rem; color: #fff; }}
+        .stock-price {{ font-size: 1.12rem; font-weight: 800; color: #fff; margin-right: 6px; }}
+        .num-up {{ color: var(--up); font-weight: 700; }}
+        .num-down {{ color: var(--down); font-weight: 700; }}
+        .num-even {{ color: var(--muted); font-weight: 700; }}
+        .badge-row {{ display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0; }}
+        .badge {{ font-size: 0.76rem; font-weight: 700; padding: 3px 8px; border-radius: 4px; display: inline-block; }}
+        .b-up {{ background: rgba(46,160,67,0.2); color: #7ee787; border: 1px solid #2ea043; }}
+        .b-down {{ background: rgba(248,81,73,0.18); color: #ffa198; border: 1px solid #f85149; }}
+        .b-gc {{ background: rgba(255,213,79,0.2); color: #ffe082; border: 1px solid #d29922; }}
+        .b-dc {{ background: rgba(248,81,73,0.2); color: #ff9e9e; border: 1px solid #f85149; }}
+        .b-theme {{ background: rgba(88,166,255,0.16); color: #79c0ff; border: 1px solid #388bfd; margin-left: 6px; }}
+        .b-muted {{ background: rgba(139,148,158,0.14); color: #c9d1d9; border: 1px solid #30363d; }}
+        .stock-comment {{
+            background: #0d1117; border-left: 3px solid #8957e5; border-radius: 4px;
+            padding: 8px 10px; font-size: 0.85rem; color: #d0d7de; margin: 8px 0;
+        }}
+        .chart-wrap {{ position: relative; margin-top: 8px; }}
+        .chart-legend {{
+            position: absolute; top: 6px; left: 8px; z-index: 10; font-size: 0.74rem;
+            padding: 3px 7px; background: rgba(13,17,23,0.82); border: 1px solid #30363d;
+            border-radius: 4px; display: flex; flex-wrap: wrap; gap: 8px;
+        }}
+        .chart-canvas {{ width: 100%; height: 225px; border: 1px solid #262c36; border-radius: 6px; overflow: hidden; }}
+        .news-list {{ margin: 8px 0 0 0; padding-left: 16px; font-size: 0.8rem; color: var(--muted); }}
+        .news-list li {{ margin-bottom: 4px; }}
+        .news-list a {{ color: #9ecbff; text-decoration: none; }}
+        .news-list a:hover {{ text-decoration: underline; }}
+        .pub-tag {{ font-size: 0.72rem; color: #6e7681; margin-left: 4px; }}
+        .card-links {{ margin-top: 8px; display: flex; gap: 12px; font-size: 0.8rem; }}
+        .card-links a {{ color: #79c0ff; text-decoration: none; }}
+        .footer-note {{
+            margin-top: 28px; padding: 14px; background: var(--panel); border: 1px solid var(--border);
+            border-radius: 8px; font-size: 0.82rem; color: var(--muted);
+        }}
+        @media (max-width: 1080px) {{
+            .cockpit-grid, .two-col, .curator-grid, .stocks-grid {{ grid-template-columns: 1fr; }}
+        }}
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="topbar">
+        <h1>🛰️ Market Cockpit v4 <span style="font-size:0.85rem; font-weight:normal; color:#8b949e;">｜市場温度計・セクター4分野・フィジカルAI</span></h1>
+        <div class="topbar-meta">
+            <span>基準日: <strong style="color:#fff;">{_esc(actual_data_date)}</strong></span>
+            <span>更新: {_esc(now_str)}</span>
+            <button class="btn" onclick="location.reload()">🔄 最新表示</button>
+            <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer;">
+                <input type="checkbox" id="autoReloadChk" onchange="toggleAutoReload(this.checked)"> 常時表示(30分毎更新)
+            </label>
+        </div>
+    </div>
+
+    {caution_banner}
+
+    <!-- 上部コックピット 3連パネル -->
+    <div class="cockpit-grid">
+        <!-- 1. Fear & Greed メーター -->
+        <div class="panel">
+            <div class="panel-title"><span>🌡️ Fear &amp; Greed 市場温度計</span></div>
+            {fg_svg}
+            <div class="sub-note">{_esc(fg.get('source', ''))}</div>
+            <div class="sub-note">{_esc(fg.get('basis', ''))}</div>
+        </div>
+
+        <!-- 2. セクターローテーション 4分野グラフ -->
+        <div class="panel">
+            <div class="panel-title">
+                <span>🔄 セクターローテーション 4分野</span>
+                <div class="tab-group">
+                    <button class="tab-btn" id="tab-5d" onclick="renderSectorBars('ret_5d')">1週</button>
+                    <button class="tab-btn active" id="tab-20d" onclick="renderSectorBars('ret_20d')">1か月</button>
+                    <button class="tab-btn" id="tab-60d" onclick="renderSectorBars('ret_60d')">3か月</button>
+                </div>
+            </div>
+            <div id="sectorBarsContainer"></div>
+            <div class="sector-summary">{_esc(sr.get('flow_summary', ''))}</div>
+        </div>
+
+        <!-- 3. 主要指数・NVDA/TSLA先行指標 ＆ 音声ブリーフィング -->
+        <div class="panel">
+            <div class="panel-title"><span>🇺🇸 主要指数 ＆ フィジカルAI先行指標</span></div>
+            <div class="nk-hero">
+                <div style="font-size:0.78rem; color:#8b949e;">日経平均株価 ｜ {_esc(nk.get('status_text', ''))}</div>
+                <div>
+                    <span class="nk-price">{nk.get('close', 0):,}円</span>
+                    <span class="{nk_cls}" style="margin-left:8px;">{nk_sign}{nk.get('diff', 0):,}円 ({nk.get('diff_pct', 0.0):+.2f}%)</span>
+                </div>
+            </div>
+            {_idx_row('S&P500', gl.get('sp500'), '')}
+            {_idx_row('VIX 恐怖指数', gl.get('vix'), '')}
+            {_idx_row('ドル円', gl.get('usdjpy'), '円')}
+            <div class="leader-grid">
+                {_leader_box('🇺🇸 NVIDIA (NVDA) — AI基盤先行指標', gl.get('nvda'))}
+                {_leader_box('🇺🇸 Tesla (TSLA) — 自動運転・人型ロボット', gl.get('tsla'))}
+            </div>
+            <div class="voice-bar">
+                <div style="font-size:0.84rem; font-weight:700; color:#7ee787;">🔊 音声ブリーフィング（ブラウザ無料読み上げ）</div>
+                <div class="voice-controls">
+                    <button class="btn btn-voice" id="btnVoicePlay" onclick="playVoiceBriefing()">▶ 音声で聴く</button>
+                    <button class="btn" onclick="pauseResumeVoice()">⏸ 一時停止</button>
+                    <button class="btn" onclick="stopVoiceBriefing()">⏹ 停止</button>
+                    <select id="voiceRate" class="voice-select" title="読み上げ速度">
+                        <option value="0.9">0.9x</option>
+                        <option value="1.0" selected>1.0x 標準</option>
+                        <option value="1.15">1.15x やや速め</option>
+                        <option value="1.3">1.3x 速め</option>
+                    </select>
+                    <select id="voiceSelect" class="voice-select" title="日本語音声選択"></select>
+                </div>
+                <div id="voiceStatus" style="font-size:0.75rem; color:#8b949e; margin-top:4px;">Edgeの日本語音声（Nanami等）で本日の相場を要約再生します</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 情勢見通し ＆ 信頼できる発信者 -->
+    <div class="two-col">
+        <div class="panel">
+            <div class="panel-title"><span>🌍 最近の情勢と見通し</span></div>
+            <div class="outlook-body">{outlook_lines}</div>
+            {macro_news_html}
+        </div>
+        <div class="panel">
+            <div class="panel-title"><span>🧠 信頼できる発信者 ＆ フィジカルAIトレンド</span></div>
+            <div class="outlook-body" style="background:#0d1117; padding:10px 12px; border-radius:6px; border-left:3px solid #ffd54f;">
+                {trend_summary_html}
+            </div>
+            <div class="curator-grid">
+                {''.join(curator_cards)}
+            </div>
+        </div>
+    </div>
+
+    <!-- フィジカルAI 注目企業（6社） -->
+    <h2 class="section-heading theme">🤖 フィジカルAI 注目企業モニター（{len(physical_ai_items or [])}社）</h2>
+    <div class="stocks-grid">
+        {pai_cards_html}
+    </div>
+
+    <!-- マイ監視銘柄（9社） -->
+    <h2 class="section-heading">📋 マイ監視銘柄（{len(watch_items or [])}社・王道チャート4サイン）</h2>
+    <div class="stocks-grid">
+        {watch_cards_html}
+    </div>
+
+    <div class="footer-note">
+        <strong>💡 王道チャート4サインの見方：</strong>
+        ① <strong>200日移動平均線</strong>（長期上昇帯か調整帯かの大局） ／
+        ② <strong>ゴールデンクロス・デッドクロス</strong>（中期25×75日・長期50×200日のトレンド転換） ／
+        ③ <strong>ダブルトップ</strong>（高値圏での天井警戒） ／
+        ④ <strong>ダブルボトム</strong>（安値圏での底打ち反発確認）。
+        ※本画面は判断支援用の整理ツールであり、最終判断はご自身の責任で行ってください。
+    </div>
+</div>
+
+<script>
+    const SECTOR_DATA = {sectors_json};
+    const PHYSICAL_AI_DATA = {pai_json};
+    const WATCH_DATA = {watch_json};
+    const VOICE_SCRIPT = {voice_json};
+
+    function escHtml(val) {{
+        return String(val == null ? '' : val)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }}
+
+    function safeCssColor(col) {{
+        const c = String(col || '');
+        return /^#[0-9a-fA-F]{{3,8}}$/.test(c) ? c : '#58a6ff';
+    }}
+
+    // 1. セクターローテーション 4分野 横棒グラフ描画
+    function renderSectorBars(fieldKey) {{
+        ['ret_5d', 'ret_20d', 'ret_60d'].forEach(k => {{
+            const b = document.getElementById('tab-' + k.replace('ret_', ''));
+            if (b) b.classList.toggle('active', k === fieldKey);
+        }});
+        const box = document.getElementById('sectorBarsContainer');
+        if (!box) return;
+        if (!Array.isArray(SECTOR_DATA) || SECTOR_DATA.length === 0) {{
+            box.innerHTML = '<div style="color:#8b949e; font-size:0.84rem; padding:12px 0;">セクターデータ集計待ち</div>';
+            return;
+        }}
+        const numVal = (s) => {{
+            const n = Number(s && s[fieldKey]);
+            return Number.isFinite(n) ? n : 0;
+        }};
+        const vals = SECTOR_DATA.map(s => Math.abs(numVal(s)));
+        const maxAbs = Math.max(5, ...vals);
+        const sorted = [...SECTOR_DATA].sort((a, b) => numVal(b) - numVal(a));
+        box.innerHTML = sorted.map(s => {{
+            const v = numVal(s);
+            const pctWidth = Math.min(48, (Math.abs(v) / maxAbs) * 48);
+            const leftPct = v >= 0 ? 50 : (50 - pctWidth);
+            const barColor = v >= 0 ? safeCssColor(s.color) : '#ff6b6b';
+            const txtCls = v >= 0 ? 'num-up' : 'num-down';
+            const sign = v > 0 ? '+' : '';
+            return `
+                <div class="sector-row">
+                    <div class="sector-top">
+                        <span>${{escHtml(s.icon)}} <strong>${{escHtml(s.name)}}</strong> <span style="color:#8b949e; font-size:0.74rem;">(200日線上 ${{escHtml(s.above_ma200_ratio_text)}})</span></span>
+                        <span class="${{txtCls}}">${{sign}}${{v.toFixed(1)}}%</span>
+                    </div>
+                    <div class="bar-track">
+                        <div class="bar-zero"></div>
+                        <div class="bar-fill" style="left:${{leftPct.toFixed(1)}}%; width:${{pctWidth.toFixed(1)}}%; background:${{barColor}};"></div>
+                    </div>
+                </div>
+            `;
+        }}).join('');
+    }}
+
+    // 2. シンプル王道チャート（ローソク足 + MA25/50/75/200 + ダブルトップ/ボトムのネックライン）
+    function renderSimpleChart(item, prefix) {{
+        try {{
+            if (!item || item.error || !Array.isArray(item.history_data) || item.history_data.length === 0) return;
+            const cid = 'chart-' + prefix + '-' + item.code;
+            const container = document.getElementById(cid);
+            if (!container || typeof LightweightCharts === 'undefined') return;
+
+            const cData = [], vData = [], m25 = [], m50 = [], m75 = [], m200 = [];
+            let l25 = '-', l50 = '-', l75 = '-', l200 = '-';
+            let lastTime = '';
+            item.history_data.forEach(d => {{
+                if (
+                    d && d.time && d.time !== lastTime &&
+                    typeof d.open === 'number' && Number.isFinite(d.open) &&
+                    typeof d.high === 'number' && Number.isFinite(d.high) &&
+                    typeof d.low === 'number' && Number.isFinite(d.low) &&
+                    typeof d.close === 'number' && Number.isFinite(d.close)
+                ) {{
+                    cData.push({{ time: d.time, open: d.open, high: d.high, low: d.low, close: d.close }});
+                    const volVal = (typeof d.volume === 'number' && Number.isFinite(d.volume)) ? d.volume : 0;
+                    vData.push({{ time: d.time, value: volVal, color: d.close >= d.open ? 'rgba(255,107,107,0.45)' : 'rgba(38,166,154,0.45)' }});
+                    if (typeof d.ma25 === 'number' && Number.isFinite(d.ma25)) {{ m25.push({{ time: d.time, value: d.ma25 }}); l25 = Math.round(d.ma25).toLocaleString(); }}
+                    if (typeof d.ma50 === 'number' && Number.isFinite(d.ma50)) {{ m50.push({{ time: d.time, value: d.ma50 }}); l50 = Math.round(d.ma50).toLocaleString(); }}
+                    if (typeof d.ma75 === 'number' && Number.isFinite(d.ma75)) {{ m75.push({{ time: d.time, value: d.ma75 }}); l75 = Math.round(d.ma75).toLocaleString(); }}
+                    if (typeof d.ma200 === 'number' && Number.isFinite(d.ma200)) {{ m200.push({{ time: d.time, value: d.ma200 }}); l200 = Math.round(d.ma200).toLocaleString(); }}
+                    lastTime = d.time;
+                }}
+            }});
+            if (cData.length === 0) return;
+
+            const chart = LightweightCharts.createChart(container, {{
+                autoSize: true,
+                layout: {{ background: {{ type: 'solid', color: '#0d1117' }}, textColor: '#c9d1d9' }},
+                grid: {{ vertLines: {{ color: '#1f2630' }}, horzLines: {{ color: '#1f2630' }} }},
+                rightPriceScale: {{ borderColor: '#30363d', scaleMargins: {{ top: 0.14, bottom: 0.22 }} }},
+                timeScale: {{ borderColor: '#30363d', timeVisible: false }},
+                handleScroll: false,
+                handleScale: false,
+            }});
+
+            const candles = chart.addCandlestickSeries({{
+                upColor: '#ff6b6b', downColor: '#26a69a', borderVisible: false,
+                wickUpColor: '#ff6b6b', wickDownColor: '#26a69a',
+            }});
+            const ma25s = chart.addLineSeries({{ color: '#58a6ff', lineWidth: 1, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false }});
+            const ma50s = chart.addLineSeries({{ color: '#a371f7', lineWidth: 1, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false }});
+            const ma75s = chart.addLineSeries({{ color: '#ff6b6b', lineWidth: 1, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false }});
+            const ma200s = chart.addLineSeries({{ color: '#ffa657', lineWidth: 2, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false }});
+            const vols = chart.addHistogramSeries({{
+                color: '#26a69a', lastValueVisible: false, priceLineVisible: false, priceScaleId: 'vol',
+            }});
+            chart.priceScale('vol').applyOptions({{ scaleMargins: {{ top: 0.82, bottom: 0 }} }});
+
+            candles.setData(cData);
+            vols.setData(vData);
+            ma25s.setData(m25);
+            ma50s.setData(m50);
+            ma75s.setData(m75);
+            ma200s.setData(m200);
+
+            if (item.double_top && typeof item.double_top.neckline === 'number' && Number.isFinite(item.double_top.neckline)) {{
+                candles.createPriceLine({{
+                    price: item.double_top.neckline, color: '#ff6b6b', lineWidth: 1,
+                    lineStyle: LightweightCharts.LineStyle.Dashed, axisLabelVisible: true, title: 'W天井ネック',
+                }});
+            }}
+            if (item.double_bottom && typeof item.double_bottom.neckline === 'number' && Number.isFinite(item.double_bottom.neckline)) {{
+                candles.createPriceLine({{
+                    price: item.double_bottom.neckline, color: '#69f0ae', lineWidth: 1,
+                    lineStyle: LightweightCharts.LineStyle.Dashed, axisLabelVisible: true, title: 'W底ネック',
+                }});
+            }}
+
+            chart.timeScale().fitContent();
+            const lg = document.getElementById('legend-' + prefix + '-' + item.code);
+            if (lg) {{
+                lg.innerHTML =
+                    `<span style="color:#58a6ff;">■25日:${{l25}}</span>` +
+                    `<span style="color:#a371f7;">■50日:${{l50}}</span>` +
+                    `<span style="color:#ff6b6b;">■75日:${{l75}}</span>` +
+                    `<span style="color:#ffa657;font-weight:bold;">■200日:${{l200}}</span>`;
+            }}
+        }} catch (err) {{
+            console.error('Chart render error:', item && item.code, err);
+        }}
+    }}
+
+    // 3. Web Speech API 音声ブリーフィング（Microsoft Edge 日本語ニューラル音声を優先自動選択）
+    let jpVoices = [];
+    function loadJapaneseVoices() {{
+        const sel = document.getElementById('voiceSelect');
+        if (!sel || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+        const all = window.speechSynthesis.getVoices() || [];
+        jpVoices = all.filter(v => (v.lang || '').toLowerCase().startsWith('ja'));
+        // Nanami / Keita / Google 日本語 を優先順位付け
+        jpVoices.sort((a, b) => {{
+            const score = (v) => {{
+                const n = v.name || '';
+                if (n.includes('Nanami') || n.includes('Keita')) return 3;
+                if (n.includes('Natural') || n.includes('Google')) return 2;
+                return 1;
+            }};
+            return score(b) - score(a);
+        }});
+        sel.innerHTML = '';
+        if (jpVoices.length === 0) {{
+            const opt = document.createElement('option');
+            opt.value = '';
+            opt.textContent = '標準日本語音声';
+            sel.appendChild(opt);
+            return;
+        }}
+        jpVoices.forEach((v, idx) => {{
+            const opt = document.createElement('option');
+            opt.value = String(idx);
+            opt.textContent = v.name;
+            sel.appendChild(opt);
+        }});
+    }}
+
+    function playVoiceBriefing() {{
+        const st = document.getElementById('voiceStatus');
+        if (typeof window === 'undefined' || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {{
+            if (st) st.textContent = 'このブラウザは音声読み上げ非対応です（Edge/Chrome推奨）';
+            return;
+        }}
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(VOICE_SCRIPT || '読み上げ原稿がありません。');
+        utter.lang = 'ja-JP';
+        const rateEl = document.getElementById('voiceRate');
+        utter.rate = rateEl ? Number(rateEl.value || 1.0) : 1.0;
+        const sel = document.getElementById('voiceSelect');
+        if (sel && sel.value !== '' && jpVoices[Number(sel.value)]) {{
+            utter.voice = jpVoices[Number(sel.value)];
+        }}
+        utter.onstart = () => {{ if (st) st.textContent = '🔊 読み上げ中...'; }};
+        utter.onend = () => {{ if (st) st.textContent = '✅ 読み上げが完了しました'; }};
+        utter.onerror = () => {{ if (st) st.textContent = '⚠️ 音声再生を中断しました'; }};
+        window.speechSynthesis.speak(utter);
+    }}
+
+    function pauseResumeVoice() {{
+        if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+        const st = document.getElementById('voiceStatus');
+        if (window.speechSynthesis.paused) {{
+            window.speechSynthesis.resume();
+            if (st) st.textContent = '🔊 読み上げを再開しました...';
+        }} else if (window.speechSynthesis.speaking) {{
+            window.speechSynthesis.pause();
+            if (st) st.textContent = '⏸ 一時停止中です（もう一度押すと再開）';
+        }}
+    }}
+
+    function stopVoiceBriefing() {{
+        if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+        window.speechSynthesis.cancel();
+        const st = document.getElementById('voiceStatus');
+        if (st) st.textContent = '⏹ 停止しました';
+    }}
+
+    // 4. 常時ディスプレイ表示向け 30分自動リロード制御
+    let reloadTimer = null;
+    function toggleAutoReload(enabled) {{
+        if (reloadTimer) {{ clearInterval(reloadTimer); reloadTimer = null; }}
+        try {{ localStorage.setItem('cockpit_auto_reload', enabled ? '1' : '0'); }} catch(e) {{}}
+        if (enabled) {{
+            reloadTimer = setInterval(() => location.reload(), 30 * 60 * 1000);
+        }}
+    }}
+
+    document.addEventListener('DOMContentLoaded', () => {{
+        renderSectorBars('ret_20d');
+        PHYSICAL_AI_DATA.forEach(item => renderSimpleChart(item, 'pai'));
+        WATCH_DATA.forEach(item => renderSimpleChart(item, 'watch'));
+        if (typeof window !== 'undefined' && 'speechSynthesis' in window) {{
+            loadJapaneseVoices();
+            window.speechSynthesis.onvoiceschanged = loadJapaneseVoices;
+        }}
+        try {{
+            if (localStorage.getItem('cockpit_auto_reload') === '1') {{
+                const chk = document.getElementById('autoReloadChk');
+                if (chk) {{ chk.checked = true; toggleAutoReload(true); }}
+            }}
+        }} catch(e) {{}}
+    }});
+</script>
+</body>
+</html>
+"""
+
+    out_html_path = os.path.join(output_dir, "index.html")
+    with open(out_html_path, "w", encoding="utf-8") as f:
+        f.write(html_doc)
+    return out_html_path

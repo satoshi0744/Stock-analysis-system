@@ -1,0 +1,48 @@
+{
+    "curators": [
+        {
+            "id": "nakajima_satoshi",
+            "name": "中島聡（Life is Beautiful）",
+            "role": "元Microsoft・メタトレンド投資＆フィジカルAI先導視点",
+            "sources": [
+                {
+                    "type": "youtube_handle",
+                    "handle": "@s_nakajima",
+                    "url": "https://www.youtube.com/@s_nakajima",
+                    "label": "YouTube公式"
+                },
+                {
+                    "type": "google_news",
+                    "query": "中島聡 フィジカルAI OR メタトレンド OR AI OR テスラ",
+                    "label": "公開記事・ニュース"
+                }
+            ]
+        },
+        {
+            "id": "monozukuri_taro",
+            "name": "ものづくり太郎チャンネル",
+            "role": "日本製造業・FA・精密部品の現場視点（複眼チェック）",
+            "sources": [
+                {
+                    "type": "youtube_channel",
+                    "channel_id": "UCY9KXoezyo6cp-YwguOOCcg",
+                    "url": "https://www.youtube.com/channel/UCY9KXoezyo6cp-YwguOOCcg",
+                    "label": "YouTube公式"
+                }
+            ]
+        },
+        {
+            "id": "physical_ai_news",
+            "name": "フィジカルAI 業界ニュース",
+            "role": "ロボティクス・ヒューマノイド・自動運転の最新動向",
+            "sources": [
+                {
+                    "type": "google_news",
+                    "query": "フィジカルAI OR ヒューマノイド ロボット OR 自動運転 NVIDIA テスラ",
+                    "label": "業界ニュース"
+                }
+            ]
+        }
+    ],
+    "notes": "有料メルマガ等のペイウォール内コンテンツは自動収集しません。公開RSS・YouTube公式フィード・Google Newsのみを無料巡回します。"
+}
