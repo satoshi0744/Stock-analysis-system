@@ -184,6 +184,215 @@ def _render_stock_card(item, prefix, is_physical_ai=False):
     """
 
 
+def _safe_num(val):
+    """数値を安全に float へ変換する（None・非数値・NaN/Inf は None を返す）。"""
+    if val is None or val == "":
+        return None
+    try:
+        v = float(val)
+        return v if math.isfinite(v) else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _render_classic_signals_section(classic_signals):
+    """東証プライム100銘柄の当日初達成サイン（GC/DC・W底初突破・W天井初割れ）パネルHTMLを生成する。"""
+    if not isinstance(classic_signals, dict):
+        return ""
+    bullish = classic_signals.get("bullish") or []
+    bearish = classic_signals.get("bearish") or []
+    checked = int(_safe_num(classic_signals.get("checked_count")) or 0)
+    u_size = int(_safe_num(classic_signals.get("universe_size")) or 100)
+    unique_hits = classic_signals.get("unique_hit_count")
+    if unique_hits is None:
+        unique_hits = len({x.get("code") for x in bullish + bearish if x.get("code")})
+    low_coverage = u_size > 0 and checked < int(u_size * 0.7)
+
+    def _sig_item_html(it, is_bull):
+        code = _esc(it.get("code", ""))
+        name = _esc(it.get("name", ""))
+        price_num = _safe_num(it.get("price"))
+        price_str = f"{int(round(price_num)):,}円" if price_num is not None else "---"
+        dp = _safe_num(it.get("price_diff_pct"))
+        if dp is None:
+            dp_cls, dp_str = "num-even", "---"
+        else:
+            dp_cls = "num-up" if dp > 0 else ("num-down" if dp < 0 else "num-even")
+            dp_str = f"{dp:+.1f}%"
+        pos_cls = "b-up" if it.get("is_above_ma200") is True else ("b-down" if it.get("is_above_ma200") is False else "b-muted")
+        sig_cls = "b-gc" if is_bull else "b-dc"
+        sig_badges = "".join(f'<span class="badge {sig_cls}">{_esc(lb)}</span>' for lb in (it.get("labels") or []))
+        dual_badge = '<span class="badge b-warn">⚖️ 強気・警戒同時点灯</span>' if it.get("is_dual_signal") else ""
+
+        fund = it.get("fundamentals") if isinstance(it.get("fundamentals"), dict) else {}
+        f_parts = []
+        v_per = _safe_num(fund.get("per"))
+        v_pbr = _safe_num(fund.get("pbr"))
+        v_roe = _safe_num(fund.get("roe"))
+        v_div = _safe_num(fund.get("div_yield"))
+        if v_per is not None:
+            f_parts.append(f"PER {v_per:.1f}倍")
+        if v_pbr is not None:
+            f_parts.append(f"PBR {v_pbr:.2f}倍")
+        if v_roe is not None:
+            f_parts.append(f"ROE {v_roe:.1f}%")
+        if v_div is not None:
+            f_parts.append(f"配当 {v_div:.2f}%")
+        f_html = f'<div style="font-size:0.75rem; color:#8b949e; margin-top:4px;">📊 {_esc(" ／ ".join(f_parts))}</div>' if f_parts else ""
+
+        border_col = "#2ea043" if is_bull else "#f85149"
+        return f"""
+        <div class="sig-card" style="border-left: 3px solid {border_col};">
+            <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:6px;">
+                <div><span class="stock-code">{code}</span> <strong style="color:#fff;">{name}</strong></div>
+                <div><strong style="color:#fff;">{price_str}</strong> <span class="{dp_cls}">({dp_str})</span></div>
+            </div>
+            <div class="badge-row" style="margin:6px 0 4px 0;">
+                {sig_badges}
+                {dual_badge}
+                <span class="badge {pos_cls}">{_esc(it.get('position', ''))}</span>
+            </div>
+            {f_html}
+            <div class="card-links" style="margin-top:6px;">
+                <a href="https://finance.yahoo.co.jp/quote/{code}.T" target="_blank" rel="noopener noreferrer">Yahoo</a>
+                <a href="https://kabutan.jp/stock/?code={code}" target="_blank" rel="noopener noreferrer">株探</a>
+                <a href="https://jp.tradingview.com/chart/?symbol=TSE:{code}" target="_blank" rel="noopener noreferrer">TV</a>
+                <a href="https://www.buffett-code.com/company/{code}/" target="_blank" rel="noopener noreferrer">バフェット</a>
+                <a href="https://irbank.net/{code}" target="_blank" rel="noopener noreferrer">IR BANK</a>
+                <a href="https://karauri.net/{code}/" target="_blank" rel="noopener noreferrer">空売り</a>
+            </div>
+        </div>
+        """
+
+    warn_html = ""
+    if low_coverage:
+        warn_html = (
+            f'<div style="background:rgba(210,153,34,0.14); border:1px solid #d29922; color:#ffd54f; '
+            f'border-radius:6px; padding:8px 10px; margin-bottom:10px; font-size:0.82rem;">'
+            f'⚠️ 一部銘柄のデータ未取得のため参考集計です（確認済み {checked}/{u_size}社）。</div>'
+        )
+
+    if not bullish and not bearish:
+        empty_msg = (
+            f"確認済み {checked}/{u_size}社の範囲では、新たに王道サインを達成した銘柄はありませんでした。"
+            if low_coverage
+            else "本日、新たに王道サイン（GC/DC・W底初突破・W天井初割れ）を達成した銘柄はありませんでした。"
+        )
+        body = f'<div style="color:#8b949e; font-size:0.88rem; padding:6px 0;">{empty_msg}</div>'
+    else:
+        bull_html = (
+            '<div class="sig-col"><div class="sub-label" style="color:#7ee787; margin-top:0;">🌟 強気サイン達成（GC・W底初突破：'
+            + f'{len(bullish)}社）</div>'
+            + ("".join(_sig_item_html(x, True) for x in bullish) if bullish else '<div style="color:#8b949e; font-size:0.83rem;">該当なし</div>')
+            + "</div>"
+        )
+        bear_html = (
+            '<div class="sig-col"><div class="sub-label" style="color:#ffa198; margin-top:0;">⚠️ 警戒サイン達成（DC・W天井初割れ：'
+            + f'{len(bearish)}社）</div>'
+            + ("".join(_sig_item_html(x, False) for x in bearish) if bearish else '<div style="color:#8b949e; font-size:0.83rem;">該当なし</div>')
+            + "</div>"
+        )
+        body = f'<div class="sig-grid">{bull_html}{bear_html}</div>'
+
+    count_summary = (
+        f"計 {unique_hits}社（強気 {len(bullish)} / 警戒 {len(bearish)}・重複あり）"
+        if unique_hits != (len(bullish) + len(bearish))
+        else f"計 {unique_hits}社（強気 {len(bullish)} / 警戒 {len(bearish)}）"
+    )
+    return f"""
+    <div class="panel" style="margin-bottom: 20px;">
+        <div class="panel-title">
+            <span>⚡ 本日の王道サイン達成銘柄（東証プライム等 {checked}/{u_size}社確認・初日達成のみ）</span>
+            <span style="font-size:0.78rem; color:#8b949e; font-weight:normal;">{count_summary}</span>
+        </div>
+        {warn_html}
+        {body}
+    </div>
+    """
+
+
+def _render_monthly_feedback_section(monthly_feedback):
+    """月次フィードバック（1か月後の答え合わせ）HTMLを生成する（月替わり日は自動展開、通常日は折りたたみ）。"""
+    if not isinstance(monthly_feedback, dict):
+        return ""
+    bs = monthly_feedback.get("bullish_summary") or {}
+    ss = monthly_feedback.get("bearish_summary") or {}
+    is_open = " open" if monthly_feedback.get("is_monthly_report_day") else ""
+    total_rec = int(_safe_num(bs.get("total_recorded")) or 0) + int(_safe_num(ss.get("total_recorded")) or 0)
+    total_mat = int(_safe_num(bs.get("matured_count")) or 0) + int(_safe_num(ss.get("matured_count")) or 0)
+    lb_days = int(_safe_num(monthly_feedback.get("lookback_days")) or 75)
+    raw_bps = _safe_num(monthly_feedback.get("cost_bps"))
+    cost_pct = (raw_bps if raw_bps is not None else 30.0) / 100.0
+
+    if total_mat == 0:
+        inner = (
+            f'<div style="color:#8b949e; font-size:0.85rem; margin-top:8px;">'
+            f'現在、直近{lb_days}日間の実配信サインを <strong style="color:#e6edf3;">{total_rec}件</strong> 記録中です。'
+            f'20営業日（約1か月）経過した分から、毎月初回の営業日に1か月後リターン・日経平均比を自動フィードバックします。</div>'
+        )
+    else:
+        rows = []
+        b_cnt = int(_safe_num(bs.get("matured_count")) or 0)
+        if b_cnt > 0:
+            b_hit = _safe_num(bs.get("hit_rate"))
+            b_ret = _safe_num(bs.get("avg_ret_20"))
+            b_ex = _safe_num(bs.get("avg_excess_20"))
+            b_no = _safe_num(bs.get("avg_next_open_20"))
+            ex = f" ／ 日経比 {b_ex:+.2f}%" if b_ex is not None else ""
+            no = f"（翌朝始値・往復{cost_pct:.2f}%コスト後 {b_no:+.2f}%）" if b_no is not None else ""
+            hit_s = f"{b_hit:.1f}%" if b_hit is not None else "---"
+            ret_s = f"{b_ret:+.2f}%" if b_ret is not None else "---"
+            rows.append(
+                f"<p>🌟 <strong>強気サイン（{b_cnt}件）</strong>："
+                f"上昇率 <strong>{hit_s}</strong> ／ 1か月後平均 <strong>{ret_s}</strong>{ex}{no}</p>"
+            )
+        s_cnt = int(_safe_num(ss.get("matured_count")) or 0)
+        if s_cnt > 0:
+            s_hit = _safe_num(ss.get("hit_rate"))
+            s_ret = _safe_num(ss.get("avg_ret_20"))
+            s_ex = _safe_num(ss.get("avg_excess_20"))
+            ex = f" ／ 日経比 {s_ex:+.2f}%" if s_ex is not None else ""
+            hit_s = f"{s_hit:.1f}%" if s_hit is not None else "---"
+            ret_s = f"{s_ret:+.2f}%" if s_ret is not None else "---"
+            rows.append(
+                f"<p>⚠️ <strong>警戒サイン（{s_cnt}件）</strong>："
+                f"下落警戒的中率 <strong>{hit_s}</strong> ／ 1か月後平均 <strong>{ret_s}</strong>{ex}</p>"
+            )
+        recent = monthly_feedback.get("recent_matured") or []
+        if recent:
+            li_parts = []
+            for r in recent[:6]:
+                sp = _safe_num(r.get("sig_price"))
+                ep = _safe_num(r.get("exit_price"))
+                rv = _safe_num(r.get("ret_20"))
+                sp_s = f"{int(round(sp)):,}円" if sp is not None else "---"
+                ep_s = f"{int(round(ep)):,}円" if ep is not None else "---"
+                if rv is None:
+                    r_cls, r_s = "num-even", "---"
+                else:
+                    r_cls = "num-up" if rv > 0 else ("num-down" if rv < 0 else "num-even")
+                    r_s = f"{rv:+.1f}%"
+                sig_d = str(r.get("sig_date") or "")
+                sig_short = sig_d[5:] if len(sig_d) >= 5 else sig_d
+                li_parts.append(
+                    f"<li>{_esc(sig_short)} <strong>{_esc(r.get('code', ''))} {_esc(r.get('name', ''))}</strong>"
+                    f"（{_esc(' / '.join(r.get('labels') or []))}）：{sp_s} → {ep_s}"
+                    f' <strong class="{r_cls}">({r_s})</strong></li>'
+                )
+            rows.append(f'<ul class="news-list">{"".join(li_parts)}</ul>')
+        inner = '<div class="outlook-body" style="margin-top:10px;">' + "".join(rows) + "</div>"
+
+    title_badge = "【今月の月次振り返り】" if monthly_feedback.get("is_monthly_report_day") else "（クリックで展開）"
+    return f"""
+    <details class="panel" style="margin: 20px 0; border-left: 4px solid #a371f7;"{is_open}>
+        <summary style="cursor:pointer; font-weight:700; color:#d2a8ff; font-size:0.96rem; outline:none;">
+            📅 月次フィードバック：直近{lb_days}日間の王道サイン1か月後（20営業日後）答え合わせ {title_badge}
+        </summary>
+        {inner}
+    </details>
+    """
+
+
 def generate_cockpit_dashboard(
     market_pulse,
     trusted_feed,
@@ -192,6 +401,8 @@ def generate_cockpit_dashboard(
     voice_script="",
     data_date=None,
     output_dir="public",
+    classic_signals=None,
+    monthly_feedback=None,
 ):
     """
     コックピット型シンプルダッシュボード（HTML）と履歴JSONを生成・保存する。
@@ -213,6 +424,8 @@ def generate_cockpit_dashboard(
         "data_date": actual_data_date,
         "market_pulse": market_pulse,
         "trusted_feed": trusted_feed,
+        "classic_signals": classic_signals,
+        "monthly_feedback": monthly_feedback,
         "physical_ai_data": physical_ai_items,
         "watch_data": watch_items,
         "voice_script": voice_script,
@@ -324,6 +537,10 @@ def generate_cockpit_dashboard(
 
     pai_cards_html = "".join(_render_stock_card(it, "pai", is_physical_ai=True) for it in (physical_ai_items or []))
     watch_cards_html = "".join(_render_stock_card(it, "watch", is_physical_ai=False) for it in (watch_items or []))
+    classic_signals_html = _render_classic_signals_section(classic_signals)
+    monthly_fb_html = _render_monthly_feedback_section(monthly_feedback)
+    monthly_fb_top_html = monthly_fb_html if (isinstance(monthly_feedback, dict) and monthly_feedback.get("is_monthly_report_day")) else ""
+    monthly_fb_bottom_html = "" if monthly_fb_top_html else monthly_fb_html
 
     def _sanitize_json_val(v):
         if isinstance(v, float):
@@ -452,6 +669,9 @@ def generate_cockpit_dashboard(
         .sub-label {{ font-size: 0.8rem; font-weight: 700; color: var(--muted); margin: 10px 0 4px 0; }}
         .curator-grid {{ display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 10px; }}
         .curator-card {{ background: #0d1117; border: 1px solid #262c36; border-radius: 8px; padding: 10px 12px; }}
+        .sig-grid {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }}
+        .sig-col {{ display: flex; flex-direction: column; gap: 10px; }}
+        .sig-card {{ background: #0d1117; border: 1px solid #262c36; border-radius: 8px; padding: 10px 12px; }}
         .curator-name {{ font-weight: 700; color: #fff; font-size: 0.9rem; }}
         .curator-role {{ font-size: 0.75rem; color: var(--muted); margin-bottom: 6px; }}
         .section-heading {{
@@ -476,6 +696,7 @@ def generate_cockpit_dashboard(
         .b-down {{ background: rgba(248,81,73,0.18); color: #ffa198; border: 1px solid #f85149; }}
         .b-gc {{ background: rgba(255,213,79,0.2); color: #ffe082; border: 1px solid #d29922; }}
         .b-dc {{ background: rgba(248,81,73,0.2); color: #ff9e9e; border: 1px solid #f85149; }}
+        .b-warn {{ background: rgba(210,153,34,0.22); color: #ffd54f; border: 1px solid #d29922; }}
         .b-theme {{ background: rgba(88,166,255,0.16); color: #79c0ff; border: 1px solid #388bfd; margin-left: 6px; }}
         .b-muted {{ background: rgba(139,148,158,0.14); color: #c9d1d9; border: 1px solid #30363d; }}
         .fund-row {{
@@ -511,7 +732,7 @@ def generate_cockpit_dashboard(
             border-radius: 8px; font-size: 0.82rem; color: var(--muted);
         }}
         @media (max-width: 1080px) {{
-            .cockpit-grid, .two-col, .curator-grid, .stocks-grid {{ grid-template-columns: 1fr; }}
+            .cockpit-grid, .two-col, .curator-grid, .sig-grid, .stocks-grid {{ grid-template-columns: 1fr; }}
         }}
     </style>
 </head>
@@ -610,6 +831,11 @@ def generate_cockpit_dashboard(
         </div>
     </div>
 
+    {monthly_fb_top_html}
+
+    <!-- 本日の王道サイン達成銘柄（東証プライム100社） -->
+    {classic_signals_html}
+
     <!-- フィジカルAI 注目企業（6社） -->
     <h2 class="section-heading theme">🤖 フィジカルAI 注目企業モニター（{len(physical_ai_items or [])}社）</h2>
     <div class="stocks-grid">
@@ -621,6 +847,8 @@ def generate_cockpit_dashboard(
     <div class="stocks-grid">
         {watch_cards_html}
     </div>
+
+    {monthly_fb_bottom_html}
 
     <div class="footer-note">
         <strong>💡 王道チャート4サインの見方：</strong>

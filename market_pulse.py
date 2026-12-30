@@ -759,6 +759,9 @@ def _clean_for_speech(text):
         ("NVIDIA", "エヌビディア"),
         ("Tesla", "テスラ"),
         ("Fear & Greed", "フィアーアンドグリード"),
+        ("HD", "ホールディングス"),
+        ("&", "アンド"),
+        ("＆", "アンド"),
         ("【", ""),
         ("】", "。"),
         ("：", "、"),
@@ -770,6 +773,8 @@ def _clean_for_speech(text):
     ]
     for old, new in replacements:
         s = s.replace(old, new)
+    # 社名末尾の単独「G」（ソニーG、ソフトバンクG等）を読みやすく変換
+    s = re.sub(r"(?<=[\u3040-\u30FF\u4E00-\u9FFF])G(?=$|[\s、。])", "グループ", s)
     # 括弧内の日付・数値記号や絵文字・記号類を除去
     s = re.sub(r"\([^)]*\)", "", s)
     s = re.sub(r"（[^）]*）", "", s)
@@ -779,7 +784,13 @@ def _clean_for_speech(text):
     return s
 
 
-def build_voice_briefing_script(market_pulse, trusted_feed=None, physical_ai_items=None, watch_items=None):
+def build_voice_briefing_script(
+    market_pulse,
+    trusted_feed=None,
+    physical_ai_items=None,
+    watch_items=None,
+    classic_signals=None,
+):
     """
     ダッシュボードのブラウザ音声読み上げ（Web Speech API）向けの自然な日本語台本を生成する。
     絵文字・記号・英略語を排し、耳で聞いて30〜60秒で流れが掴める語り口にする。
@@ -846,9 +857,28 @@ def build_voice_briefing_script(market_pulse, trusted_feed=None, physical_ai_ite
             if notable:
                 highlighted.append(f"{it['name']}に{_clean_for_speech(notable[0])}")
     if highlighted:
-        parts.append("注目チャートサインとして、" + "、".join(highlighted[:4]) + "が点灯しています。")
+        parts.append("監視銘柄の注目サインとして、" + "、".join(highlighted[:4]) + "が点灯しています。")
     else:
         parts.append("監視銘柄に大きな転換サインの同時点灯はなく、落ち着いた推移です。")
+
+    # 東証プライム100銘柄の当日初達成サイン（0〜数社）
+    cs = classic_signals if isinstance(classic_signals, dict) else None
+    if cs is not None:
+        b_list = cs.get("bullish") or []
+        s_list = cs.get("bearish") or []
+        if b_list or s_list:
+            cs_parts = []
+            if b_list:
+                names = "、".join(_clean_for_speech(x.get("name", "")) for x in b_list[:3])
+                suffix = f"など{len(b_list)}社" if len(b_list) > 3 else f"の{len(b_list)}社"
+                cs_parts.append(f"強気サインが{names}{suffix}")
+            if s_list:
+                names = "、".join(_clean_for_speech(x.get("name", "")) for x in s_list[:2])
+                suffix = f"など{len(s_list)}社" if len(s_list) > 2 else f"の{len(s_list)}社"
+                cs_parts.append(f"警戒サインが{names}{suffix}")
+            parts.append("東証プライム主要100銘柄で本日新たに王道サインを達成したのは、" + "、".join(cs_parts) + "です。")
+        else:
+            parts.append("東証プライム主要100銘柄で本日新たに王道サインを達成した企業はありませんでした。")
 
     outlook = market_pulse.get("outlook_text") or ""
     if outlook:
