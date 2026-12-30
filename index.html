@@ -22,9 +22,9 @@
         body {
             margin: 0; padding: 18px; background: var(--bg); color: var(--text);
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
-            line-height: 1.55;
+            line-height: 1.55; overflow-x: hidden;
         }
-        .container { max-width: 1440px; margin: 0 auto; }
+        .container { max-width: 1440px; width: 100%; margin: 0 auto; }
         .topbar {
             display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
             border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 16px;
@@ -49,6 +49,7 @@
         }
         .panel {
             background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px;
+            min-width: 0; overflow: hidden;
         }
         .panel-title {
             font-size: 0.98rem; font-weight: 700; color: var(--accent); margin: 0 0 12px 0;
@@ -82,10 +83,10 @@
             font-size: 0.86rem;
         }
         .idx-name { color: var(--muted); }
-        .leader-grid { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 10px; }
-        .leader-box { background: #0d1117; border: 1px solid #262c36; border-radius: 6px; padding: 8px 10px; font-size: 0.84rem; }
+        .leader-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 10px; }
+        .leader-box { background: #0d1117; border: 1px solid #262c36; border-radius: 6px; padding: 8px 10px; font-size: 0.84rem; min-width: 0; overflow: hidden; }
         .leader-note { font-size: 0.76rem; color: #9ecbff; margin-top: 2px; }
-        .leader-hl { font-size: 0.74rem; color: var(--muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .leader-hl { font-size: 0.74rem; color: var(--muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
         .voice-bar {
             margin-top: 12px; padding: 10px; background: linear-gradient(145deg, #13221a, #0d1512);
             border: 1px solid #2ea043; border-radius: 8px;
@@ -95,14 +96,14 @@
             background: #0d1117; color: var(--text); border: 1px solid var(--border);
             border-radius: 5px; padding: 4px 6px; font-size: 0.78rem; max-width: 170px;
         }
-        .two-col { display: grid; grid-template-columns: 1.1fr 1.4fr; gap: 16px; margin-bottom: 20px; }
+        .two-col { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.4fr); gap: 16px; margin-bottom: 20px; }
         .outlook-body p { margin: 0 0 8px 0; font-size: 0.9rem; color: #d0d7de; }
         .sub-label { font-size: 0.8rem; font-weight: 700; color: var(--muted); margin: 10px 0 4px 0; }
         .curator-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 10px; }
-        .curator-card { background: #0d1117; border: 1px solid #262c36; border-radius: 8px; padding: 10px 12px; }
+        .curator-card { background: #0d1117; border: 1px solid #262c36; border-radius: 8px; padding: 10px 12px; min-width: 0; overflow: hidden; }
         .sig-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-        .sig-col { display: flex; flex-direction: column; gap: 10px; }
-        .sig-card { background: #0d1117; border: 1px solid #262c36; border-radius: 8px; padding: 10px 12px; }
+        .sig-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+        .sig-card { background: #0d1117; border: 1px solid #262c36; border-radius: 8px; padding: 10px 12px; min-width: 0; overflow: hidden; }
         .curator-name { font-weight: 700; color: #fff; font-size: 0.9rem; }
         .curator-role { font-size: 0.75rem; color: var(--muted); margin-bottom: 6px; }
         .section-heading {
@@ -113,6 +114,7 @@
         .stocks-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
         .stock-card {
             background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px;
+            min-width: 0; overflow: hidden;
         }
         .stock-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; }
         .stock-code { color: var(--accent); font-weight: 700; font-size: 0.92rem; margin-right: 4px; }
