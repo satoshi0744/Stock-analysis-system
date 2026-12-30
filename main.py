@@ -33,6 +33,7 @@ from monthly_feedback import (
     format_monthly_feedback_email,
 )
 from cockpit_generator import generate_cockpit_dashboard
+from voice_generator import generate_voice_briefing_audio
 
 # 日本時間のタイムゾーン設定
 JST = timezone(timedelta(hours=9))
@@ -939,6 +940,16 @@ def run_cockpit_v4_pipeline(
         classic_signals=classic_signals,
     )
 
+    print("🎙️ Gemini 3.8 TTS（Sulafat）で自然音声ブリーフィングを生成中...")
+    voice_audio = generate_voice_briefing_audio(
+        script_text=voice_script,
+        api_key=gemini_api_key,
+        output_dir="public",
+        data_date=target_latest_date,
+    )
+    if not voice_audio.get("ok"):
+        print(f"⚠️ Gemini自然音声生成をスキップ（ブラウザ音声へフォールバック）: {voice_audio.get('reason')}")
+
     print("📊 コックピット型ダッシュボードを生成中...")
     generate_cockpit_dashboard(
         market_pulse=market_pulse,
@@ -950,6 +961,7 @@ def run_cockpit_v4_pipeline(
         output_dir="public",
         classic_signals=classic_signals,
         monthly_feedback=monthly_feedback,
+        voice_audio=voice_audio,
     )
     print(f"✅ コックピット生成完了: public/index.html (基準日: {target_latest_date})")
 

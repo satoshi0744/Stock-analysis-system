@@ -403,6 +403,7 @@ def generate_cockpit_dashboard(
     output_dir="public",
     classic_signals=None,
     monthly_feedback=None,
+    voice_audio=None,
 ):
     """
     コックピット型シンプルダッシュボード（HTML）と履歴JSONを生成・保存する。
@@ -415,6 +416,22 @@ def generate_cockpit_dashboard(
     now_str = now.strftime("%Y/%m/%d %H:%M")
     today_str = now.strftime("%Y-%m-%d")
     actual_data_date = data_date or (market_pulse.get("data_date") or today_str)
+
+    report_voice_audio = None
+    if isinstance(voice_audio, dict):
+        if voice_audio.get("ok") and voice_audio.get("filename"):
+            report_voice_audio = {
+                "ok": True,
+                "filename": voice_audio.get("filename"),
+                "mime_type": voice_audio.get("mime_type"),
+                "size_bytes": voice_audio.get("size_bytes"),
+                "model": voice_audio.get("model"),
+                "voice": voice_audio.get("voice"),
+                "data_date": voice_audio.get("data_date"),
+                "cache_key": voice_audio.get("cache_key"),
+            }
+        else:
+            report_voice_audio = {"ok": False}
 
     # 履歴JSON（既存キー data_date / watch_data を維持しつつ v4 データを保存）
     report_dict = {
@@ -429,6 +446,7 @@ def generate_cockpit_dashboard(
         "physical_ai_data": physical_ai_items,
         "watch_data": watch_items,
         "voice_script": voice_script,
+        "voice_audio": report_voice_audio,
     }
     with open(os.path.join(output_dir, "report.json"), "w", encoding="utf-8") as f:
         json.dump(report_dict, f, ensure_ascii=False, indent=2)
@@ -566,6 +584,53 @@ def generate_cockpit_dashboard(
     pai_json = _safe_json(physical_ai_items or [])
     watch_json = _safe_json(watch_items or [])
     voice_json = _safe_json(voice_script or "")
+    has_gemini_audio = bool(isinstance(voice_audio, dict) and voice_audio.get("ok") and voice_audio.get("filename"))
+    voice_audio_json = _safe_json(voice_audio if has_gemini_audio else None)
+    if has_gemini_audio:
+        va_file = _esc(voice_audio.get("filename"))
+        va_ck = _esc(voice_audio.get("cache_key") or actual_data_date)
+        va_voice = _esc(voice_audio.get("voice") or "Sulafat")
+        va_model = _esc(voice_audio.get("model") or "gemini-3.8-flash-tts")
+        va_kb = (voice_audio.get("size_bytes") or 0) / 1024.0
+        va_size_txt = f" ・ {va_kb:.0f} KB" if va_kb > 0 else ""
+        voice_bar_html = f"""
+            <div class="voice-bar">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+                    <span style="font-size:0.84rem; font-weight:700; color:#7ee787;">🎙️ Gemini 音声ブリーフィング（{va_voice}・AI自然音声）</span>
+                    <button class="btn" style="padding:2px 8px; font-size:0.72rem;" onclick="playBrowserSpeechFallback()">ブラウザ音声で聴く</button>
+                </div>
+                <audio id="briefingAudio" controls preload="metadata" src="{va_file}?v={va_ck}" style="width:100%; height:36px; margin-top:6px;"></audio>
+                <div class="voice-controls">
+                    <button class="btn btn-voice" id="btnVoicePlay" onclick="playVoiceBriefing()">▶ 音声で聴く</button>
+                    <button class="btn" onclick="pauseResumeVoice()">⏸ 一時停止</button>
+                    <button class="btn" onclick="stopVoiceBriefing()">⏹ 停止</button>
+                    <select id="voiceRate" class="voice-select" title="再生速度" onchange="applyVoiceRate()">
+                        <option value="0.9">0.9x</option>
+                        <option value="1.0" selected>1.0x 標準</option>
+                        <option value="1.15">1.15x やや速め</option>
+                        <option value="1.3">1.3x 速め</option>
+                    </select>
+                </div>
+                <div id="voiceStatus" style="font-size:0.75rem; color:#8b949e; margin-top:4px;">{va_model} で生成した自然音声です（PC・スマホ共通{va_size_txt}）</div>
+            </div>"""
+    else:
+        voice_bar_html = """
+            <div class="voice-bar">
+                <div style="font-size:0.84rem; font-weight:700; color:#7ee787;">🔊 音声ブリーフィング（ブラウザ無料読み上げ）</div>
+                <div class="voice-controls">
+                    <button class="btn btn-voice" id="btnVoicePlay" onclick="playVoiceBriefing()">▶ 音声で聴く</button>
+                    <button class="btn" onclick="pauseResumeVoice()">⏸ 一時停止</button>
+                    <button class="btn" onclick="stopVoiceBriefing()">⏹ 停止</button>
+                    <select id="voiceRate" class="voice-select" title="読み上げ速度" onchange="applyVoiceRate()">
+                        <option value="0.9">0.9x</option>
+                        <option value="1.0" selected>1.0x 標準</option>
+                        <option value="1.15">1.15x やや速め</option>
+                        <option value="1.3">1.3x 速め</option>
+                    </select>
+                    <select id="voiceSelect" class="voice-select" title="日本語音声選択"></select>
+                </div>
+                <div id="voiceStatus" style="font-size:0.75rem; color:#8b949e; margin-top:4px;">Edgeの日本語音声（Nanami等）で本日の相場を要約再生します</div>
+            </div>"""
 
     html_doc = f"""<!DOCTYPE html>
 <html lang="ja">
@@ -794,22 +859,7 @@ def generate_cockpit_dashboard(
                 {_leader_box('🇺🇸 NVIDIA (NVDA) — AI基盤先行指標', gl.get('nvda'))}
                 {_leader_box('🇺🇸 Tesla (TSLA) — 自動運転・人型ロボット', gl.get('tsla'))}
             </div>
-            <div class="voice-bar">
-                <div style="font-size:0.84rem; font-weight:700; color:#7ee787;">🔊 音声ブリーフィング（ブラウザ無料読み上げ）</div>
-                <div class="voice-controls">
-                    <button class="btn btn-voice" id="btnVoicePlay" onclick="playVoiceBriefing()">▶ 音声で聴く</button>
-                    <button class="btn" onclick="pauseResumeVoice()">⏸ 一時停止</button>
-                    <button class="btn" onclick="stopVoiceBriefing()">⏹ 停止</button>
-                    <select id="voiceRate" class="voice-select" title="読み上げ速度">
-                        <option value="0.9">0.9x</option>
-                        <option value="1.0" selected>1.0x 標準</option>
-                        <option value="1.15">1.15x やや速め</option>
-                        <option value="1.3">1.3x 速め</option>
-                    </select>
-                    <select id="voiceSelect" class="voice-select" title="日本語音声選択"></select>
-                </div>
-                <div id="voiceStatus" style="font-size:0.75rem; color:#8b949e; margin-top:4px;">Edgeの日本語音声（Nanami等）で本日の相場を要約再生します</div>
-            </div>
+            {voice_bar_html}
         </div>
     </div>
 
@@ -865,6 +915,7 @@ def generate_cockpit_dashboard(
     const PHYSICAL_AI_DATA = {pai_json};
     const WATCH_DATA = {watch_json};
     const VOICE_SCRIPT = {voice_json};
+    const VOICE_AUDIO_META = {voice_audio_json};
 
     function escHtml(val) {{
         return String(val == null ? '' : val)
@@ -1009,14 +1060,32 @@ def generate_cockpit_dashboard(
         }}
     }}
 
-    // 3. Web Speech API 音声ブリーフィング（Microsoft Edge 日本語ニューラル音声を優先自動選択）
+    // 3. Gemini 3.8 TTS 自然音声プレイヤー（読み込み失敗時は Web Speech API へ自動フォールバック）
     let jpVoices = [];
+    let activeAudioMode = 'idle'; // 'audio' | 'speech' | 'idle'
+
+    function getBriefingAudioEl() {{
+        return document.getElementById('briefingAudio');
+    }}
+
+    function getSelectedRate() {{
+        const rateEl = document.getElementById('voiceRate');
+        const r = rateEl ? Number(rateEl.value || 1.0) : 1.0;
+        return Number.isFinite(r) && r > 0 ? r : 1.0;
+    }}
+
+    function applyVoiceRate() {{
+        const a = getBriefingAudioEl();
+        if (a) {{
+            try {{ a.playbackRate = getSelectedRate(); }} catch (e) {{}}
+        }}
+    }}
+
     function loadJapaneseVoices() {{
         const sel = document.getElementById('voiceSelect');
         if (!sel || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
         const all = window.speechSynthesis.getVoices() || [];
         jpVoices = all.filter(v => (v.lang || '').toLowerCase().startsWith('ja'));
-        // Nanami / Keita / Google 日本語 を優先順位付け
         jpVoices.sort((a, b) => {{
             const score = (v) => {{
                 const n = v.name || '';
@@ -1042,30 +1111,76 @@ def generate_cockpit_dashboard(
         }});
     }}
 
-    function playVoiceBriefing() {{
+    function playBrowserSpeechFallback() {{
         const st = document.getElementById('voiceStatus');
+        const a = getBriefingAudioEl();
+        if (a) {{
+            try {{ a.pause(); a.currentTime = 0; }} catch (e) {{}}
+        }}
         if (typeof window === 'undefined' || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {{
             if (st) st.textContent = 'このブラウザは音声読み上げ非対応です（Edge/Chrome推奨）';
             return;
         }}
         window.speechSynthesis.cancel();
+        activeAudioMode = 'speech';
         const utter = new SpeechSynthesisUtterance(VOICE_SCRIPT || '読み上げ原稿がありません。');
         utter.lang = 'ja-JP';
-        const rateEl = document.getElementById('voiceRate');
-        utter.rate = rateEl ? Number(rateEl.value || 1.0) : 1.0;
+        utter.rate = getSelectedRate();
         const sel = document.getElementById('voiceSelect');
         if (sel && sel.value !== '' && jpVoices[Number(sel.value)]) {{
             utter.voice = jpVoices[Number(sel.value)];
         }}
-        utter.onstart = () => {{ if (st) st.textContent = '🔊 読み上げ中...'; }};
-        utter.onend = () => {{ if (st) st.textContent = '✅ 読み上げが完了しました'; }};
-        utter.onerror = () => {{ if (st) st.textContent = '⚠️ 音声再生を中断しました'; }};
+        utter.onstart = () => {{ if (st) st.textContent = '🔊 ブラウザ音声で読み上げ中...'; }};
+        utter.onend = () => {{ activeAudioMode = 'idle'; if (st) st.textContent = '✅ 読み上げが完了しました'; }};
+        utter.onerror = () => {{ activeAudioMode = 'idle'; if (st) st.textContent = '⚠️ 音声再生を中断しました'; }};
         window.speechSynthesis.speak(utter);
     }}
 
-    function pauseResumeVoice() {{
-        if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    function playVoiceBriefing() {{
         const st = document.getElementById('voiceStatus');
+        const a = getBriefingAudioEl();
+        if (a && VOICE_AUDIO_META && VOICE_AUDIO_META.filename) {{
+            if (typeof window !== 'undefined' && 'speechSynthesis' in window) {{
+                window.speechSynthesis.cancel();
+            }}
+            try {{
+                a.playbackRate = getSelectedRate();
+                if (a.ended) a.currentTime = 0;
+                const p = a.play();
+                activeAudioMode = 'audio';
+                if (st) st.textContent = '🎙️ Gemini自然音声を再生中...';
+                if (p && typeof p.catch === 'function') {{
+                    p.catch((err) => {{
+                        if (activeAudioMode !== 'audio' || (err && err.name === 'AbortError')) return;
+                        if (st) st.textContent = '⚠️ 自然音声を再生できなかったためブラウザ音声へ切替えます';
+                        playBrowserSpeechFallback();
+                    }});
+                }}
+                return;
+            }} catch (e) {{
+                playBrowserSpeechFallback();
+                return;
+            }}
+        }}
+        playBrowserSpeechFallback();
+    }}
+
+    function pauseResumeVoice() {{
+        const st = document.getElementById('voiceStatus');
+        const a = getBriefingAudioEl();
+        if (a && activeAudioMode === 'audio') {{
+            if (a.paused) {{
+                a.playbackRate = getSelectedRate();
+                const p = a.play();
+                if (st) st.textContent = '🎙️ 再生を再開しました...';
+                if (p && typeof p.catch === 'function') p.catch(() => {{}});
+            }} else {{
+                a.pause();
+                if (st) st.textContent = '⏸ 一時停止中です（もう一度押すと再開）';
+            }}
+            return;
+        }}
+        if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
         if (window.speechSynthesis.paused) {{
             window.speechSynthesis.resume();
             if (st) st.textContent = '🔊 読み上げを再開しました...';
@@ -1076,9 +1191,15 @@ def generate_cockpit_dashboard(
     }}
 
     function stopVoiceBriefing() {{
-        if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-        window.speechSynthesis.cancel();
         const st = document.getElementById('voiceStatus');
+        const a = getBriefingAudioEl();
+        if (a) {{
+            try {{ a.pause(); a.currentTime = 0; }} catch (e) {{}}
+        }}
+        if (typeof window !== 'undefined' && 'speechSynthesis' in window) {{
+            window.speechSynthesis.cancel();
+        }}
+        activeAudioMode = 'idle';
         if (st) st.textContent = '⏹ 停止しました';
     }}
 
@@ -1099,6 +1220,24 @@ def generate_cockpit_dashboard(
         if (typeof window !== 'undefined' && 'speechSynthesis' in window) {{
             loadJapaneseVoices();
             window.speechSynthesis.onvoiceschanged = loadJapaneseVoices;
+        }}
+        const aEl = getBriefingAudioEl();
+        if (aEl) {{
+            aEl.addEventListener('play', () => {{
+                activeAudioMode = 'audio';
+                applyVoiceRate();
+                const st = document.getElementById('voiceStatus');
+                if (st) st.textContent = '🎙️ Gemini自然音声を再生中...';
+            }});
+            aEl.addEventListener('ended', () => {{
+                activeAudioMode = 'idle';
+                const st = document.getElementById('voiceStatus');
+                if (st) st.textContent = '✅ 読み上げが完了しました';
+            }});
+            aEl.addEventListener('error', () => {{
+                const st = document.getElementById('voiceStatus');
+                if (st) st.textContent = '⚠️ 自然音声の読込に失敗しました（「ブラウザ音声で聴く」も利用可）';
+            }});
         }}
         try {{
             if (localStorage.getItem('cockpit_auto_reload') === '1') {{
