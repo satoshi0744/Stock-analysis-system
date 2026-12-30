@@ -1,6 +1,6 @@
 {
   "mode": "cockpit_v4",
-  "updated_at": "2026/12/30 10:35",
+  "updated_at": "2026/12/30 13:14",
   "date": "2026-12-30",
   "data_date": "2026-12-29",
   "market_pulse": {
@@ -83,11 +83,11 @@
         "unit": "円",
         "ok": true,
         "price": 162.71,
-        "diff": 0.12,
+        "diff": 0.13,
         "diff_pct": 0.08,
         "ma200": 159.37,
         "is_above_ma200": true,
-        "ma200_diff_pct": 2.09,
+        "ma200_diff_pct": 2.1,
         "ret_5d": 0.63,
         "ret_20d": 1.94,
         "movement_note": "200日線上・1か月横ばい(+1.9%)",
@@ -99,15 +99,15 @@
         "name": "NVIDIA",
         "unit": "$",
         "ok": true,
-        "price": 141.85,
-        "diff": 0.02,
-        "diff_pct": 0.01,
-        "ma200": 197.36,
+        "price": 140.11,
+        "diff": -1.74,
+        "diff_pct": -1.23,
+        "ma200": 197.16,
         "is_above_ma200": false,
-        "ma200_diff_pct": -28.13,
-        "ret_5d": 0.45,
-        "ret_20d": -5.59,
-        "movement_note": "200日線下・1か月調整(-5.6%)",
+        "ma200_diff_pct": -28.94,
+        "ret_5d": -0.94,
+        "ret_20d": -8.01,
+        "movement_note": "200日線下・1か月調整(-8.0%)",
         "headline": "GoogleのTPU生産量、来年エヌビディアに追いつく見通し Metaはリースへ転換、AI半導体の一強体制に緩み - BigGo ファイナンス"
       },
       "tsla": {
@@ -116,15 +116,15 @@
         "name": "Tesla",
         "unit": "$",
         "ok": true,
-        "price": 385.83,
-        "diff": -7.69,
-        "diff_pct": -1.95,
-        "ma200": 378.87,
+        "price": 384.24,
+        "diff": -1.59,
+        "diff_pct": -0.41,
+        "ma200": 378.84,
         "is_above_ma200": true,
-        "ma200_diff_pct": 1.84,
-        "ret_5d": -1.91,
-        "ret_20d": -3.54,
-        "movement_note": "200日線上・1か月横ばい(-3.5%)",
+        "ma200_diff_pct": 1.43,
+        "ret_5d": -1.86,
+        "ret_20d": -7.13,
+        "movement_note": "200日線上・1か月調整(-7.1%)",
         "headline": "テスラは再び上昇相場を巻き起こせるか？ RobotaxiとOptimusの商業化が決算の焦点に - Moomoo"
       }
     },
@@ -239,7 +239,7 @@
         "link": "https://news.yahoo.co.jp/pickup/6608074?source=rss"
       }
     ],
-    "outlook_text": "・【いまの相場温度】日本株温度計は48/100（中立）、米国CNNは49/100（中立）。日経平均は60,756円（前日比+809円／⚠️ 警戒（200日線割れ））です。\n・【資金の流れ】直近1か月は ⚙️機械・ロボット・景気敏感(+13.8%) が資金流入トップ、🏦金融・金利連動(-2.4%) が相対的に一服傾向。\n・【フィジカルAI潮流】米国先行指標はNVIDIA 141.85ドル(+0.0%・200日線下・1か月調整(-5.6%)) ／ Tesla 385.83ドル(-1.9%・200日線上・1か月横ばい(-3.5%))。\n・【今後の見通し・構え方】日米の温度差と200日線の大局を踏まえ、無理な飛び乗りを避けて押し目や底打ち確認（ダブルボトム等）を重視してください。"
+    "outlook_text": "・【いまの相場温度】日米ともに投資家心理は中立ですが、日経平均は長期の移動平均線を下回っており慎重な姿勢が求められます。\n・【資金の流れ】AIや半導体関連の調整が続く一方、機械や景気敏感、ディフェンシブ株へ資金が分散する動きが見られます。\n・【フィジカルAI潮流】主要銘柄は足元で軟調ですが、大手ロボット企業とエヌビディアの連携など実需に向けた動きは着実に進んでいます。\n・【今後の見通し・構え方】上下動の激しい相場が続くため、無理な買いは控えつつ、個別企業の動向を冷静に見極める期間とします。"
   },
   "trusted_feed": {
     "curators": [
@@ -319,7 +319,7 @@
         ]
       }
     ],
-    "trend_summary": "・TSMCの供給ボトルネックやMATCH法案などの半導体リスクが意識され、サムスンやインテルを含めた供給網の再編が焦点である。\n・NVIDIAと大手ロボ3社の連携やヒューマノイド開発が加速し、フィジカルAI時代の主導権争いと日本の勝ち筋が注目されている。\n・デジタルツインやAIによるCAD設計革命、個人向け育成型AIの台頭により、ものづくりから開発現場までの競争軸が激変している。"
+    "trend_summary": "・半導体供給網の再編や米国の新法案を受け、製造業の設計プロセスからサプライチェーン全体に至るまで抜本的な技術革新が加速している。\n・ファナックなどロボット大手とNVIDIAの連携強化を契機に、デジタルツインを活用したヒューマノイド開発が本格化している。\n・個人向けの超パーソナライズAI開発など汎用技術も台頭し、産業用から日常までAIとフィジカルの融合が次の産業革命を生む。"
   },
   "classic_signals": {
     "data_date": "2026-12-29",
@@ -339,10 +339,10 @@
         "is_above_ma200": true,
         "ma200_diff_pct": 10.6,
         "fundamentals": {
-          "per": 14.4,
-          "pbr": 1.95,
-          "roe": 14.4,
-          "div_yield": 2.58,
+          "per": null,
+          "pbr": null,
+          "roe": null,
+          "div_yield": null,
           "source": "Yahoo!ファイナンス(日本)"
         },
         "is_dual_signal": false,
@@ -372,9 +372,9 @@
         "ma200_diff_pct": -4.2,
         "fundamentals": {
           "per": 12.3,
-          "pbr": 2.16,
+          "pbr": 2.15,
           "roe": 18.7,
-          "div_yield": 3.26,
+          "div_yield": 3.28,
           "source": "Yahoo!ファイナンス(日本)"
         },
         "is_dual_signal": false,
@@ -403,10 +403,10 @@
         "is_above_ma200": false,
         "ma200_diff_pct": -0.54,
         "fundamentals": {
-          "per": 23.8,
-          "pbr": 2.36,
-          "roe": 9.7,
-          "div_yield": 1.11,
+          "per": null,
+          "pbr": null,
+          "roe": null,
+          "div_yield": null,
           "source": "Yahoo!ファイナンス(日本)"
         },
         "is_dual_signal": false,
@@ -435,10 +435,10 @@
         "is_above_ma200": false,
         "ma200_diff_pct": -4.44,
         "fundamentals": {
-          "per": 13.4,
-          "pbr": 1.56,
-          "roe": 10.2,
-          "div_yield": 2.82,
+          "per": null,
+          "pbr": null,
+          "roe": null,
+          "div_yield": null,
           "source": "Yahoo!ファイナンス(日本)"
         },
         "is_dual_signal": false,
@@ -468,10 +468,10 @@
         "is_above_ma200": true,
         "ma200_diff_pct": 3.64,
         "fundamentals": {
-          "per": 12.1,
-          "pbr": 1.71,
-          "roe": 12.9,
-          "div_yield": 2.57,
+          "per": null,
+          "pbr": null,
+          "roe": null,
+          "div_yield": null,
           "source": "Yahoo!ファイナンス(日本)"
         },
         "is_dual_signal": false,
@@ -503,10 +503,10 @@
         "is_above_ma200": true,
         "ma200_diff_pct": 18.04,
         "fundamentals": {
-          "per": 27.2,
-          "pbr": 3.33,
-          "roe": 11.3,
-          "div_yield": 1.92,
+          "per": null,
+          "pbr": null,
+          "roe": null,
+          "div_yield": null,
           "source": "Yahoo!ファイナンス(日本)"
         },
         "is_dual_signal": false,
@@ -579,8 +579,8 @@
         }
       ],
       "fundamentals": {
-        "per": 25.9,
-        "pbr": 3.1,
+        "per": 25.6,
+        "pbr": 3.06,
         "roe": 9.3,
         "div_yield": null,
         "source": "Yahoo!ファイナンス(日本)"
@@ -2050,7 +2050,7 @@
           "ma200": 6353.17
         }
       ],
-      "ai_comment": "①本日は反発したものの、中長期線は下向きで株価も200日線をわずかに下回り、明確な転換サインはまだ見られません。②事業面ではロボット好調を背景とした今期上方修正や来期増益見通し、自社株買いの発表が好材料です。工場自動化やフィジカルAI制御の中核として、好業績を伴う本格反転につながるかが焦点です。"
+      "ai_comment": "現在のチャートは中長期線が下向きで大きな転換サインはありませんが、株価は反発し200日線のすぐ下に迫っています。事業面ではロボット好調による今期の上方修正や来期増益見通し、自社株買いが注目材料です。工場自動化とフィジカルAI制御の中核企業としての業績評価が、上値追いの鍵となります。"
     },
     {
       "code": "6506",
@@ -2073,10 +2073,10 @@
         }
       ],
       "fundamentals": {
-        "per": 24.7,
-        "pbr": 2.33,
+        "per": 24.4,
+        "pbr": 2.3,
         "roe": 7.7,
-        "div_yield": 1.59,
+        "div_yield": 1.61,
         "source": "Yahoo!ファイナンス(日本)"
       },
       "data_date": "2026-12-29",
@@ -3544,7 +3544,7 @@
           "ma200": 5045.75
         }
       ],
-      "ai_comment": "足元は200日線から約1割下の水準で、中長期とも下向き基調のため転換の明確なサインはまだ出ていません。事業面では半導体関連が業績を牽引して最終利益をわずかに上方修正した一方、ロボット部門が重しとなる二極化が続いています。サーボモーターなどでフィジカルAIの中核を担うだけに、ロボット需要の回復が見極めどころです。"
+      "ai_comment": "200日線を下回り移動平均線も下向きですが、本日はプラス圏で推移し大きな転換サインはなく底固めを模索する流れです。主力のロボット事業が重しとなる一方で半導体関連が牽引し、今期最終利益を上方修正するなど底堅さを見せています。世界中核のサーボモーター技術を持つため、今後のフィジカルAIの進展に伴うロボット需要の本格回復が期待される局面です。"
     },
     {
       "code": "6324",
@@ -3562,13 +3562,13 @@
           "link": "https://news.google.com/rss/articles/CBMiUkFVX3lxTFBzSHk3SDM3aFRkWTZ4WjctM0ZLM0NVWGVKLWp0Q01WYkhMamZjS1AyeHhEanFZemZsek1Od1FfRGNiYWJGNm5pbEtoOGlyb08ySGc?oc=5"
         },
         {
-          "title": "【ハーモニック・ドライブ・システムズ FY2026 Q1 決算説明会】ハーモニック、通期営業益85億円へ大幅上方修正 半導体・AIロボ需要で受注55.7%増 - BigGo ファイナンス",
-          "link": "https://news.google.com/rss/articles/CBMiX0FVX3lxTFBXaWpQcl9WekR1WE9PTkRZQ2dnVTFMNzFZTXJwc0hsUTBLbVo1d3A3UC1RN2xCN01sbEYxdy1sYmR4T0g4Ump2ck1IQllnWWljaXZ1djBVcHdnVHdSMkw4?oc=5"
+          "title": "(株)ハーモニック・ドライブ・システムズ【6324】：決算情報 - Yahoo!ファイナンス",
+          "link": "https://news.google.com/rss/articles/CBMiYEFVX3lxTE0xZVc3UzB3WXFXUDhhaXF2OFpYUy1yNTJzMTRWWkFfM05DMnVNVkpBbGpxRTFMdEVJUnhCNEN4ZzJsMjI3MUlYT0Vvb0JPX2FSbmNuRkNSR0xuUDlqdXZBdQ?oc=5"
         }
       ],
       "fundamentals": {
-        "per": 90.2,
-        "pbr": 7.78,
+        "per": 89.1,
+        "pbr": 7.69,
         "roe": 2.0,
         "div_yield": 0.41,
         "source": "Yahoo!ファイナンス(日本)"
@@ -5038,7 +5038,7 @@
           "ma200": 5759.16
         }
       ],
-      "ai_comment": "①いまのチャートの流れは、200日線を大きく上回る水準ながら中長期線が下向きで、明確な転換サインはない巡航推移です。②ニュース・事業面では今期業績の大幅上方修正と増配に加え、人型ロボットの関節に不可欠な精密減速機で世界首位級であり、AIロボ向け受注の急増が注目点です。ただしPERは90倍台と期待が織り込まれており、高値警戒感には注意が必要です。"
+      "ai_comment": "株価は200日移動平均線を大きく上回って推移し、直近も上昇して堅調な動きを見せていますが、中長期の移動平均線はまだ下向きで本格的なトレンド転換には時間がかかりそうです。業績面では今期の経常利益が上方修正され配当増額も発表されており、人型ロボットの関節に不可欠な精密減速機の世界首位級メーカーとして、フィジカルAI文脈の成長期待が追い風になっています。"
     },
     {
       "code": "6268",
@@ -5056,15 +5056,15 @@
           "link": "https://news.google.com/rss/articles/CBMiYEFVX3lxTE1JSk1NWHFsSUpNS050bEtpMlNyMHFGWWJwZlhNQzVCcXJNVENURWhiaC0yZnRRRGxXemFneFNXSWRkTlg5VkVoNlhGbG9SR202SEFZbXlvTmVhX2djUnNyTg?oc=5"
         },
         {
-          "title": "ナブテスコ(株)【6268】：株つぶやき - Yahoo!ファイナンス",
-          "link": "https://news.google.com/rss/articles/CBMiWEFVX3lxTE5oVTZiYXQ2Q0xkYWdHUUpLWFVNTEdpNnNKZGQ5Y25QUE1rUmt0R2lhX3ZUOFg0ZXA2aHlYZ2hmZ1FEYUYzU0wwVGRKdklzTk5IbWM1UFBkdGE?oc=5"
+          "title": "ナブテスコ 、光造形装置などの製造子会社シーメットを戸畑グループに譲渡 - M&A Online",
+          "link": "https://news.google.com/rss/articles/CBMiSkFVX3lxTE11cHNsWkNLMXRSM3M0RVFHNkV3MzJEQ0lxcmdMeWlRSU1WVkpWQnRTN2FsQzdoc29yMjlMVHEwRHhLVEltcFpnMHlR?oc=5"
         }
       ],
       "fundamentals": {
-        "per": 21.6,
-        "pbr": 1.88,
+        "per": 21.5,
+        "pbr": 1.86,
         "roe": 5.6,
-        "div_yield": 1.84,
+        "div_yield": 1.85,
         "source": "Yahoo!ファイナンス(日本)"
       },
       "data_date": "2026-12-29",
@@ -6532,7 +6532,7 @@
           "ma200": 4570.52
         }
       ],
-      "ai_comment": "株価は本日反発したものの、200日線の下で中長期のトレンドも下向きと、大きな転換サインはなく調整の巡航推移が続いています。材料面では目標株価引き上げや3Q累計の大幅増益が好感される一方、直近四半期の減益には注意が必要です。大型ロボット用精密減速機の世界首位であり、フィジカルAI普及に伴う量産需要が中長期の焦点となります。"
+      "ai_comment": "株価は200日線の下で推移し中長期の移動平均線も下向きですが、国内有力調査機関による目標株価引き上げを好感し大幅続伸しています。業績は3Q累計で増益となった一方、非核心事業の売却による収益力強化を進めており、世界トップシェアを誇るロボット向け精密減速機の実力とフィジカルAI文脈での中長期的な成長期待が改めて注目されています。"
     },
     {
       "code": "7012",
@@ -6555,8 +6555,8 @@
         }
       ],
       "fundamentals": {
-        "per": 14.9,
-        "pbr": 1.79,
+        "per": 14.8,
+        "pbr": 1.78,
         "roe": 13.7,
         "div_yield": 1.95,
         "source": "Yahoo!ファイナンス(日本)"
@@ -8037,7 +8037,7 @@
           "ma200": 2595.18
         }
       ],
-      "ai_comment": "中長期の移動平均線は下向きで200日線を大きく下回っていますが、ダブルボトムのネックラインである1,884円を突破し、底打ち反転の兆しが見え始めています。事業面では造船拠点の増強や防衛需要への期待が再浮上の追い風です。さらに人型や産業用ロボットから航空宇宙まで手掛ける実装力は、今後のフィジカルAI分野でも注目材料となります。"
+      "ai_comment": "株価は底固めを終えてネックラインを突破し、下落トレンドから反転の動きを見せています。事業面では造船拠点の増強や防衛関連への期待に加え、人型ロボットや産業用ロボットなどのフィジカルAI領域におけるハードウェア実装力にも強い関心が集まっています。"
     },
     {
       "code": "6981",
@@ -8060,8 +8060,8 @@
         }
       ],
       "fundamentals": {
-        "per": 24.2,
-        "pbr": 3.46,
+        "per": 24.1,
+        "pbr": 3.45,
         "roe": 8.8,
         "div_yield": 1.33,
         "source": "Yahoo!ファイナンス(日本)"
@@ -9531,7 +9531,7 @@
           "ma200": 6754.66
         }
       ],
-      "ai_comment": "①いまのチャートの流れ 株価は依然として200日線を大きく下回り、中期・長期の移動平均線も下向きで推移しているため、上値の重い展開が続いています。 ②ニュース・事業面の注目点 自己株式の取得を進める一方で、ロボットや自動運転に不可欠なエッジAI向けの精密センサーや積層セラミックコンデンサで世界トップ級の技術を持ち、中長期的な成長期待が持たれます。"
+      "ai_comment": "長期的な下落トレンドが続いており200日線を大きく下回る低調な推移ですが、目立った急変はなく落ち着いた値動きとなっています。ロボットや自動運転に不可欠な積層セラミックコンデンサや精密センサーで世界をリードしており、自己株式の取得など株主還元にも積極的な姿勢を見せています。エッジAIの普及に伴う需要拡大が期待される中、中長期的な底固めからの反転タイミングを慎重に見極めたい局面です。"
     }
   ],
   "watch_data": [
@@ -11027,7 +11027,7 @@
           "ma200": 3074.4
         }
       ],
-      "ai_comment": "株価は200日線を上方に大きく離れて推移しており、主要な移動平均線もすべて上向きで非常に安定した巡航運転を続けています。直近の業績上方修正もあり、今期最終利益への期待感が下値を堅く支える好調な展開です。今後は自動運転やロボティクス領域に向けたフィジカルAI分野への取り組みが、中長期的な成長の新たな原動力として注目されます。"
+      "ai_comment": "株価は200日線を大きく上回り、主要な移動平均線もすべて上向きで非常に安定した巡航推移を続けています。今期最終利益の上方修正が発表されるなど好調な業績を背景に、堅実な買いが入りやすい環境です。自動運転やロボティクスなど未来のモビリティを見据えたフィジカルAI領域への取り組みも、中長期的な成長期待"
     },
     {
       "code": "6758",
@@ -11051,7 +11051,7 @@
       ],
       "fundamentals": {
         "per": 19.1,
-        "pbr": 2.96,
+        "pbr": 2.95,
         "roe": -4.0,
         "div_yield": 0.81,
         "source": "Yahoo!ファイナンス(日本)"
@@ -12521,7 +12521,7 @@
           "ma200": 3671.68
         }
       ],
-      "ai_comment": "株価は200日線の上で推移し、中長期線もともに上向きで大きな転換サインのない安定した上昇基調です。今期最終益を10％上方修正し最高益予想を上乗せするなど業績は好調ですが、AI相場への出遅れ感も指摘されています。強みのイメージセンサーなどを活かしたフィジカルAI分野での巻き返しが今後の注目点です。"
+      "ai_comment": "株価は200日移動平均線を上回って推移し、主要なトレンド指標も上向きを維持して巡航速度で堅調に動いています。足元では今期最終利益の上方修正や最高益予想の増額といった好材料がある一方、市場の主役であるAI関連の潮流からはやや取り残され、株価の本格的な巻き返しが期待されています。"
     },
     {
       "code": "8411",
@@ -12544,10 +12544,10 @@
         }
       ],
       "fundamentals": {
-        "per": 11.7,
+        "per": 11.6,
         "pbr": 1.65,
         "roe": 11.5,
-        "div_yield": 2.61,
+        "div_yield": 2.62,
         "source": "Yahoo!ファイナンス(日本)"
       },
       "data_date": "2026-12-29",
@@ -14015,7 +14015,7 @@
           "ma200": 7608.05
         }
       ],
-      "ai_comment": "株価は長期の上向きトレンドを維持しつつ、200日線近辺で底堅く巡航推移しています。直近では業績の好調や増配発表に加え、配当再投資を狙った買い観測から上げ幅を広げる展開となっています。金利上昇の恩恵も受けやすい事業環境であり、手堅い業績を背景に落ち着いた値動きが続いています。"
+      "ai_comment": "いまのチャートは200日線近辺で推移しており、目立った過熱感のない安定した巡航運転となっています。ニュース面では、今期最終利益の上方修正や配当増額が好感されており、高配当株としての物色買いが強まり上げ幅を広げる展開を見せています。"
     },
     {
       "code": "8306",
@@ -14029,19 +14029,19 @@
           "link": "https://news.google.com/rss/articles/CBMiXEFVX3lxTFBHN2lMMTFTNGhuRFlRM1NoNWlPWmt5YS1LdFlaX094TFN2aHlzX3ZBUDBBRjlmdlRsNlQ4XzZuSmtOa0xpYl9XdFY2THhHcDBRWHlKOVFQUHU0M093?oc=5"
         },
         {
-          "title": "三菱UFJなど銀行株が安い､金利ピークアウト感で手じまい売り - 四季報オンライン",
-          "link": "https://news.google.com/rss/articles/CBMiV0FVX3lxTE1QcEt6T0ZuY0pFelVYQzcxcnpKX1ZIXzltTmJGaF9DOHlrNUFvdm9lWm9kcjBEVHpjbjFlNkx5MFRURGxIN3EwZVZDSFJ5OWZkbXo3S2xyZw?oc=5"
+          "title": "三菱UFJ vs 三井住友 株価が急接近しているメガバンク2社 あなたはどちらが気になる？ - トウシル",
+          "link": "https://news.google.com/rss/articles/CBMiWkFVX3lxTFBqVjNkbGtTTGtNMW8yTEZHRWFLV0oxU2RKMkZwNGg3R0FyMjZtWHJ3TzBDVlg0OFlLRktZcFo2Z05wTElxTEZNNUtKTGNzV2RJdHAtenE4OEZjQQ?oc=5"
         },
         {
-          "title": "三菱UFJなど銀行株の上値重い 米利上げ継続観測で買いも - 日本経済新聞",
-          "link": "https://news.google.com/rss/articles/CBMibEFVX3lxTFB0V2VsQmczcVdITmE0MUlzTVNjRGFRdFVZSk1QcGRfNGR4UzFtS0owWEdkRkhxenpmaWRxdU1CcEJDVm1wdTZVNzJlYjFxM3llTl9jc2R4cFJiZ01Ga3YzamFhX19abEYtTFI5Vw?oc=5"
+          "title": "三菱UFJなど銀行株が安い､金利ピークアウト感で手じまい売り - 四季報オンライン",
+          "link": "https://news.google.com/rss/articles/CBMiV0FVX3lxTE1QcEt6T0ZuY0pFelVYQzcxcnpKX1ZIXzltTmJGaF9DOHlrNUFvdm9lWm9kcjBEVHpjbjFlNkx5MFRURGxIN3EwZVZDSFJ5OWZkbXo3S2xyZw?oc=5"
         }
       ],
       "fundamentals": {
         "per": null,
-        "pbr": null,
-        "roe": null,
-        "div_yield": null,
+        "pbr": 1.53,
+        "roe": 11.3,
+        "div_yield": 3.23,
         "source": "Yahoo!ファイナンス(日本)"
       },
       "data_date": "2026-12-29",
@@ -15509,7 +15509,7 @@
           "ma200": 3212.27
         }
       ],
-      "ai_comment": "現在の三菱UFJフィナンシャル・グループは、株価が200日線をやや下回り、短期的な移動平均線も下向きで調整気味の推移が続いています。ニュース面では、米国の金利ピークアウト感や利上げ継続観測が交錯し、銀行株全般に手じまい売りや上値の重さが意識される展開となっています。今後は金利動向やマクロ経済の方向性を見極めつつ、じっくりと押し目を待つ相場環境と言えます。"
+      "ai_comment": "三菱UFJフィナンシャルグループの株価は２００日移動平均線を下回る軟調な推移が続いていますが、長期的な上向きトレンドは維持されています。足元では米国の金利ピークアウト感から手じまい売りが優勢となっており、三井住友との株価の動きや業績の比較にも市場の関心が集まっています。今後は金利動向を見極めつつ、高水準の自己資本利益率や配当利回りを支えとした底堅い値動きが期待されます。"
     },
     {
       "code": "8035",
@@ -15532,10 +15532,10 @@
         }
       ],
       "fundamentals": {
-        "per": null,
-        "pbr": null,
-        "roe": null,
-        "div_yield": null,
+        "per": 21.2,
+        "pbr": 8.45,
+        "roe": 29.6,
+        "div_yield": 2.36,
         "source": "Yahoo!ファイナンス(日本)"
       },
       "data_date": "2026-12-29",
@@ -17003,7 +17003,7 @@
           "ma200": 10181.88
         }
       ],
-      "ai_comment": "東京エレクトロンの株価は長期の下落トレンドが継続中ですが、足元では底堅い動きを見せています。今期は最高益予想と大幅増配を発表したことに加え、米同業他社に対抗する先端半導体向け製品への期待感から割安感も意識されやすい局面です。"
+      "ai_comment": "本日の株価は前日比プラスと買いが入るものの、200日線を大きく下回り中長期の移動平均線は下向きのままで巡航推移となっています。非開示だった今期業績の大幅増益と実質的な大幅増配が好感されたほか、米同業他社に対"
     },
     {
       "code": "9432",
@@ -17013,23 +17013,23 @@
       "error": false,
       "news": [
         {
-          "title": "日本電信電話(株)【9432】：掲示板 - Yahoo!ファイナンス",
-          "link": "https://news.google.com/rss/articles/CBMiWkFVX3lxTE9oNkN5c0NjSnZ2ODhHRnRMSllsRUJaUlo1enlTbk5wOUVtWVplZXVlM0V2QjBQYk5vel84S0ZZVEo2dk9XN2I2X0pMSVh6TktKRW1GaHEwSkNZdw?oc=5"
-        },
-        {
           "title": "株式の概要 | 株式・債券情報 | 株主・投資家情報 - group.ntt",
           "link": "https://news.google.com/rss/articles/CBMiVEFVX3lxTE5RTTk2ZnRDUzJXR05xWWZBVEt3RXFRcWxCczVxU0RlRWZmVENWM0tkbHFQajM0ZURFR1NuMnlPQ2JWYV8tTWtkOWUxSGpoczdnN3dRRg?oc=5"
         },
         {
           "title": "NTT株が2年半ぶり高値圏 ドコモの値上げ好感、データセンター焦点に - 日経ヴェリタス - 日本経済新聞",
           "link": "https://news.google.com/rss/articles/CBMifkFVX3lxTE5hcEp5WTBwaWdibVV5cXpHTHR4S3VEYWNJYy15ckpCeFk5OFQ3YVlkZlIxaUdHN3VXWV84UDVZVDBCQ0hUTUlQMURfWnp2WGk3R196WVpPSWJmajRCbTVvUE5SdVlzM1M2SENCMk1PUlNnWURGbnBMVkkzREx1UQ?oc=5"
+        },
+        {
+          "title": "【アナリスト予想】ＮＴＴ、27年3月期経常予想。対前週0.5%下降。(アイフィス株予報) - Yahoo!ファイナンス",
+          "link": "https://news.google.com/rss/articles/CBMihwFBVV95cUxNZ1lLanV1MlAxUzZzOUd3ak04RTd3TkdhQTY5b3QwUm5zMno1eWdiUERsVktyZ0U5ekJJOGNrLUYzckIycktaVDZtcUNFLVgySzI4Y3N6NkFWNlhiZEJ3R3lreHRsRDNXdFBpSmJaTzltLVczWlF6OW5PdEJBb3lqRUdWNksxR0U?oc=5"
         }
       ],
       "fundamentals": {
-        "per": null,
-        "pbr": null,
-        "roe": null,
-        "div_yield": null,
+        "per": 15.3,
+        "pbr": 1.53,
+        "roe": 10.4,
+        "div_yield": 2.88,
         "source": "Yahoo!ファイナンス(日本)"
       },
       "data_date": "2026-12-29",
@@ -18501,7 +18501,7 @@
           "ma200": 159.19
         }
       ],
-      "ai_comment": "200日線をしっかりと上回り、中期と長期の移動平均線がすべて上向きで推移するなか、直近でもゴールデンクロスが点灯して上昇トレンドが継続しています。ドコモの値上げに対する好感やデータセンター事業への期待から2年半ぶりの高値圏にあり、次世代通信基盤のIOWNやAI関連の展開も含めて中長期的な成長余地が注目されています。"
+      "ai_comment": "25日線と75日線の中期ゴールデンクロスが発現し、200日線を上抜けて推移するなど、チャートは強気のトレンドを継続しています。ドコモの値上げによる収益改善への期待感に加え、今後は次世代通信基盤アイオンやデータセンター事業の成長が株価を支える重要な焦点となっています。"
     },
     {
       "code": "8058",
@@ -18524,10 +18524,10 @@
         }
       ],
       "fundamentals": {
-        "per": null,
-        "pbr": null,
-        "roe": null,
-        "div_yield": null,
+        "per": 16.1,
+        "pbr": 1.97,
+        "roe": 8.5,
+        "div_yield": 2.37,
         "source": "Yahoo!ファイナンス(日本)"
       },
       "data_date": "2026-12-29",
@@ -19995,7 +19995,7 @@
           "ma200": 4923.51
         }
       ],
-      "ai_comment": "株価は200日移動平均線を上回り、中期・長期のトレンドともに上向きで堅調に推移しています。直近では今期最終利益の上方修正と最高益更新の見通しが発表され、好調な業績が株価を下支えしています。大きなトレンド転換の兆しもなく、王道的な上昇トレンドを巡航速度で維持している状況です。"
+      "ai_comment": "株価は200日移動平均線を上回り、主要な中長期のトレンドも上向きで安定した巡航速度を保っています。業績面では今期最終利益を上方修正して過去最高益を更新する見通しであり、堅調な収益基盤が株価を下支えしています。大きなトレンド転換サインもなく、足元は順調な値動きが続いています。"
     },
     {
       "code": "7974",
@@ -20018,10 +20018,10 @@
         }
       ],
       "fundamentals": {
-        "per": null,
-        "pbr": null,
-        "roe": null,
-        "div_yield": null,
+        "per": 36.1,
+        "pbr": 3.75,
+        "roe": 14.9,
+        "div_yield": 1.67,
         "source": "Yahoo!ファイナンス(日本)"
       },
       "data_date": "2026-12-29",
@@ -21500,7 +21500,7 @@
           "ma200": 8168.24
         }
       ],
-      "ai_comment": "200日線を大きく上回り、中期・長期の移動平均線がすべて上向きで推移する強いトレンドの中、底打ちを示すダブルボトムを綺麗に突破して上昇基調を強めています。市場では半導体株安のなかで相対的な買い戻しが入っているほか、新たな成長戦略への高い関心が株価を押し上げる原動力となっています。"
+      "ai_comment": "株価は200日線を大きく上回り、底固めを示すダブルボトムのネックラインを突破して強い上昇トレンドを描いています。市場では次世代機への期待に加え、成長戦略への関心の高さから買い戻しが入り、ゲーム関連株全体の上昇をけん引しています。"
     },
     {
       "code": "6146",
@@ -21518,14 +21518,14 @@
           "link": "https://news.google.com/rss/articles/CBMiUkFVX3lxTE1VZzREMEJjMDdyNXNibFdvbWNnN2szUUVVcVpMUmZZT2ZOallOTnY2WC1UdEYtWFBOUnFjekVmalZ3TDl5b1FzX2dGaFJweVFTQUE?oc=5"
         },
         {
-          "title": "ディスコ株『最高益』で売られる裏側 AI相場の過熱に踊らないプロの運用ロジック - QUICK Money World",
-          "link": "https://news.google.com/rss/articles/CBMiVkFVX3lxTE9KZWQ2bk03N1ZHeUxBaTlfaUZvNVdRb1RvaENIOXlIaEllcWowdE1MSk9QczRNSS1ORFFXc0J6OWVMdFVzZVdyVzdvM2ZNekZSS1g0REZR?oc=5"
+          "title": "(株)ディスコ【6146】：現物信用売買内訳時系列 - Yahoo!ファイナンス",
+          "link": "https://news.google.com/rss/articles/CBMiX0FVX3lxTE9lMTNvYVVTQmFsdXhaVWx4X2lmZmhMQ0xCWjJ1NXI0ZXFJZDhYUk1FQTZNaVNlYWdMT2g2M0VBVEdaT2J1TTNGMkhwb3A5VGd3RWg1cGg2MHNteTRVWUJB?oc=5"
         }
       ],
       "fundamentals": {
         "per": null,
-        "pbr": null,
-        "roe": null,
+        "pbr": 8.0,
+        "roe": 25.1,
         "div_yield": null,
         "source": "Yahoo!ファイナンス(日本)"
       },
@@ -22994,8 +22994,18 @@
           "ma200": 61252.23
         }
       ],
-      "ai_comment": "株価は長期の200日線を大きく下回り、移動平均線も下向きで厳しい調整局面が続いています。一方で、直近の上期決算は大幅な増益を達成し好調ですが、AI相場の過熱感に対する警戒売りから最高益でも株売りに押される神経質な展開となっています。"
+      "ai_comment": "株価は200日線を大きく下回る低迷が続き、移動平均線も下向きで"
     }
   ],
-  "voice_script": "2026年12月29日時点のマーケットブリーフィングをお伝えします。 日経平均株価は60,756円、前日比プラス809円。現在は200日移動平均線の下で警戒局面にあります。 日本株の市場温度計は100点満点中48点、判定は中立。米国フィアーアンドグリード指数は49点、中立です。 セクターローテーション4分野では、直近1か月で機械・ロボット・景気敏感がプラス13.8パーセントと最も強く、一方金融・金利連動はマイナス2.4パーセントと一服しています。 米国フィジカルAI先行指標は、エヌビディアが前日比プラス0.0パーセント、テスラが前日比マイナス1.9パーセントでした。 監視銘柄の注目サインとして、川崎重工業にダブルボトム突破、NTTに中期ゴールデンクロス、任天堂にダブルボトム突破が点灯しています。 東証プライム主要100銘柄で本日新たに王道サインを達成したのは、強気サインが大林組、大成建設、三菱電機など5社、警戒サインが花王の1社です。 いまの相場温度。日本株温度計は100点満点中48点、米国CNNは100点満点中49点。日経平均は60,756円です。 資金の流れ。直近1か月は 機械ロボット景気敏感 が資金流入トップ、金融金利連動 が相対的に一服傾向。 以上、本日のシンプル市場ブリーフィングでした。"
+  "voice_script": "2026年12月29日時点のマーケットブリーフィングをお伝えします。 日経平均株価は60,756円、前日比プラス809円。現在は200日移動平均線の下で警戒局面にあります。 日本株の市場温度計は100点満点中48点、判定は中立。米国フィアーアンドグリード指数は49点、中立です。 セクターローテーション4分野では、直近1か月で機械・ロボット・景気敏感がプラス13.8パーセントと最も強く、一方金融・金利連動はマイナス2.4パーセントと一服しています。 米国フィジカルAI先行指標は、エヌビディアが前日比マイナス1.2パーセント、テスラが前日比マイナス0.4パーセントでした。 監視銘柄の注目サインとして、川崎重工業にダブルボトム突破、NTTに中期ゴールデンクロス、任天堂にダブルボトム突破が点灯しています。 東証プライム主要100銘柄で本日新たに王道サインを達成したのは、強気サインが大林組、大成建設、三菱電機など5社、警戒サインが花王の1社です。 いまの相場温度。日米ともに投資家心理は中立ですが、日経平均は長期の移動平均線を下回っており慎重な姿勢が求められます。 資金の流れ。AIや半導体関連の調整が続く一方、機械や景気敏感、ディフェンシブ株へ資金が分散する動きが見られます。 以上、本日のシンプル市場ブリーフィングでした。",
+  "voice_audio": {
+    "ok": true,
+    "filename": "briefing_latest.wav",
+    "mime_type": "audio/wav",
+    "size_bytes": 5453360,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Sulafat",
+    "data_date": "2026-12-29",
+    "cache_key": "2026-12-29_20261230131448"
+  }
 }
